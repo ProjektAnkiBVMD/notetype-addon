@@ -405,11 +405,11 @@ class MaintenanceDialog(QDialog):
                 )
                 mw.reset()
 
-            QueryOp(self, lambda col: col.fix_integrity(), success=on_integrity).with_progress(
+            QueryOp(parent=self, op=lambda col: col.fix_integrity(), success=on_integrity).with_progress(
                 "Datenbank wird geprüft..."
             ).run_in_background()
 
-        QueryOp(self, op, success=after_empty).with_progress("Suche leere Karten...").run_in_background()
+        QueryOp(parent=self, op=op, success=after_empty).with_progress("Suche leere Karten...").run_in_background()
 
     def _on_apply_fsrs(self) -> None:
         per_day = int(self._pace_seg.current_key() or "40")
