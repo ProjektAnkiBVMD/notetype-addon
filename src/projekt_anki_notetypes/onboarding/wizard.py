@@ -16,7 +16,6 @@ from aqt import mw
 from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import (
     QApplication,
-    QCheckBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -36,6 +35,7 @@ from aqt.utils import tooltip
 from ..compat import create_backup_now
 from ..constants import ADDON_DIR_NAME
 from ..ui import (
+    escape_qt_mnemonic,
     COLORS,
     SegmentedControl,
     StepRail,
@@ -46,6 +46,7 @@ from ..ui import (
     make_header,
     make_wrapped_checkbox,
     resolve_parent,
+    set_role,
 )
 from . import engine
 
@@ -258,7 +259,7 @@ class AnkizinSetupWizard(QDialog):
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.VLine)
         sep.setFixedWidth(1)
-        sep.setStyleSheet(f"background: {COLORS['border']}; border: none;")
+        set_role(sep, "vline")
         body.addWidget(sep)
 
         page_col = QVBoxLayout()
@@ -266,21 +267,16 @@ class AnkizinSetupWizard(QDialog):
 
         self._title_lbl = QLabel()
         self._title_lbl.setWordWrap(True)
-        self._title_lbl.setStyleSheet(
-            f"font-size: 19px; font-weight: 700; color: {COLORS['accent']}; background: transparent;"
-        )
+        set_role(self._title_lbl, "display")
         page_col.addWidget(self._title_lbl)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setObjectName("wizard_scroll")
-        scroll.setStyleSheet("#wizard_scroll { border: none; background: transparent; }")
+        set_role(scroll, "plain")
 
-        content = QWidget()
-        content.setObjectName("wizard_content")
-        content.setStyleSheet("#wizard_content { background: transparent; }")
+        content = set_role(QWidget(), "plain")
         content_lay = QVBoxLayout(content)
         content_lay.setContentsMargins(0, 0, 6, 0)
         content_lay.setSpacing(8)
@@ -291,7 +287,7 @@ class AnkizinSetupWizard(QDialog):
         self._body_lbl.setWordWrap(True)
         self._body_lbl.setTextFormat(Qt.TextFormat.RichText)
         self._body_lbl.setOpenExternalLinks(True)
-        self._body_lbl.setStyleSheet("font-size: 13px; line-height: 145%; background: transparent;")
+        set_role(self._body_lbl, "body")
         self._body_lbl.setAlignment(Qt.AlignmentFlag.AlignTop)
         content_lay.addWidget(self._body_lbl)
 
@@ -375,7 +371,7 @@ class AnkizinSetupWizard(QDialog):
         primary_btn = None
         if secondary:
             btn = QPushButton(secondary[0])
-            btn.setObjectName("secondary")
+            set_role(btn, "secondary")
             btn.clicked.connect(lambda _=False, fn=secondary[1]: fn())
             self._buttons_lay.addWidget(btn)
         if primary:
@@ -573,7 +569,7 @@ class AnkizinSetupWizard(QDialog):
             secondary=("Später", self.close),
         )
 
-        card1, lay1 = make_card("ankizin_card_soft")
+        card1, lay1 = make_card()
         lay1.addWidget(QLabel("<b>Schritt 1: Noch kein Konto?</b>"))
         l1 = QLabel(
             "Erstelle in 30 Sekunden dein kostenloses Konto auf ankicollab.com. "
@@ -582,13 +578,13 @@ class AnkizinSetupWizard(QDialog):
         l1.setWordWrap(True)
         lay1.addWidget(l1)
         signup_btn = QPushButton("Kostenloses Konto im Browser erstellen ↗")
-        signup_btn.setObjectName("secondary")
+        set_role(signup_btn, "secondary")
         signup_btn.setAutoDefault(False)
         signup_btn.clicked.connect(self._sign_up)
         lay1.addWidget(signup_btn, 0, Qt.AlignmentFlag.AlignLeft)
         self._extra_lay.addWidget(card1)
 
-        card2, lay2 = make_card("ankizin_card_accent")
+        card2, lay2 = make_card()
         lay2.addWidget(QLabel("<b>Schritt 2: Mit Anki verbinden</b>"))
         l2 = QLabel(
             "Klicke unten auf <b>Jetzt mit Anki verbinden</b>. Dein Browser öffnet eine kurze "
@@ -597,7 +593,7 @@ class AnkizinSetupWizard(QDialog):
         l2.setWordWrap(True)
         lay2.addWidget(l2)
         classic_btn = QPushButton("Lieber mit Passwort anmelden (klassisches Fenster)")
-        classic_btn.setObjectName("ghost")
+        set_role(classic_btn, "secondary")
         classic_btn.setAutoDefault(False)
         classic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         classic_btn.clicked.connect(self._sign_in_classic)
@@ -1033,7 +1029,7 @@ class AnkizinSetupWizard(QDialog):
         )
 
         # Card 1: Suspend cards
-        c1, l1 = make_card("ankizin_card_soft", padding=(12, 10, 12, 10))
+        c1, l1 = make_card(padding=(12, 10, 12, 10))
         suspend_title = (
             "Alle neuen/ungelernten Ankizin-Karten pausieren (Empfohlen)"
             if migrating
@@ -1049,7 +1045,7 @@ class AnkizinSetupWizard(QDialog):
         self._extra_lay.addWidget(c1)
 
         # Card 2: FSRS & Daily Pace
-        c2, l2 = make_card("ankizin_card_soft", padding=(12, 10, 12, 10))
+        c2, l2 = make_card(padding=(12, 10, 12, 10))
         fsrs_row, self._fsrs_cb = make_wrapped_checkbox(
             "Optimale Ankizin-Lerneinstellungen (FSRS) aktivieren (Empfohlen)",
             "Aktiviert den modernen FSRS-Algorithmus, setzt 15-Minuten-Lernschritte, "
@@ -1063,7 +1059,7 @@ class AnkizinSetupWizard(QDialog):
         pace_title_lbl = QLabel("<b>Tägliches Ziel (neue Karten):</b>")
         pace_title_lbl.setWordWrap(True)
         self._pace_hint = QLabel("Empfohlen · ≈ 320–400 Wdh./Tag")
-        self._pace_hint.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
+        set_role(self._pace_hint, "muted")
         pace_hdr_row.addWidget(pace_title_lbl)
         pace_hdr_row.addWidget(self._pace_hint, 1)
         l2.addLayout(pace_hdr_row)
@@ -1092,7 +1088,7 @@ class AnkizinSetupWizard(QDialog):
         self._extra_lay.addWidget(c2)
 
         # Card 3: Automation & Cleanup
-        c3, l3 = make_card("ankizin_card_soft", padding=(12, 10, 12, 10))
+        c3, l3 = make_card(padding=(12, 10, 12, 10))
         l3.addWidget(QLabel("<b>Automatische Pflege</b>"))
         sync_row, self._auto_sync_cb = make_wrapped_checkbox(
             "Beim Start automatisch nach Ankizin-Updates suchen & neue Karten pausieren",
@@ -1230,13 +1226,13 @@ class AnkizinSetupWizard(QDialog):
         self._page(
             "Alles fertig! 🎉",
             summary_html,
-            primary=("Themen auswählen & loslernen →", self._finish_and_open_hub),
+            primary=(escape_qt_mnemonic("Themen auswählen & loslernen →"), self._finish_and_open_hub),
             secondary=("Fertig", self.accept),
             link=("Lerneinstellungen anpassen", self._reconfigure_from_finish) if self.info["scenario"] == "ready" else None,
         )
 
         # Beginner quick-start card
-        guide_card, guide_lay = make_card("ankizin_card_accent")
+        guide_card, guide_lay = make_card()
         guide_lay.addWidget(QLabel("<b>So lernst du ab jetzt in 2 Schritten — ganz ohne Kartenverwaltung:</b>"))
         tips = QLabel(
             "1. Öffne die <b>Ankizin Lern-Zentrale</b>, suche dein aktuelles Thema (z. B. Kardiologie oder Lerntag 01) "
@@ -1279,7 +1275,7 @@ class AnkizinSetupWizard(QDialog):
             lbl.setWordWrap(True)
             row.addWidget(lbl, 1)
             btn = QPushButton("Karten ansehen" if has_cards else "Leeren Stapel löschen")
-            btn.setObjectName("secondary")
+            set_role(btn, "secondary")
             btn.setAutoDefault(False)
             if has_cards:
                 btn.clicked.connect(lambda _=False, n=name: self._browse_deck(n))
@@ -1372,7 +1368,7 @@ def _ask_onboarding_dialog(title: str, body_html: str, go_label: str, allow_neve
 
     h = QLabel(title)
     h.setWordWrap(True)
-    h.setStyleSheet(f"font-size: 17px; font-weight: 700; color: {COLORS['accent']};")
+    set_role(h, "title")
     inner.addWidget(h)
 
     b = QLabel(body_html)
@@ -1387,7 +1383,7 @@ def _ask_onboarding_dialog(title: str, body_html: str, go_label: str, allow_neve
         row.addWidget(never_lbl)
     row.addStretch()
     later_btn = QPushButton("Später")
-    later_btn.setObjectName("secondary")
+    set_role(later_btn, "secondary")
     later_btn.clicked.connect(dlg.reject)
     go_btn = QPushButton(go_label)
     go_btn.clicked.connect(lambda: (choice.update(val="go"), dlg.accept()))

@@ -16,7 +16,8 @@ from .styles import (
     make_wrapped_checkbox,
     make_wrapped_radio,
     resolve_parent,
-    set_scoped_style,
+    set_role,
+    set_state,
 )
 
 __all__ = [
@@ -35,5 +36,6 @@ __all__ = [
     "make_wrapped_checkbox",
     "make_wrapped_radio",
     "resolve_parent",
-    "set_scoped_style",
+    "set_role",
+    "set_state",
 ]

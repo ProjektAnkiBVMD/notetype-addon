@@ -10,6 +10,7 @@ from aqt import mw
 from aqt.qt import QColor, QEvent, QPainter, QRect, QToolTip, QWidget, Qt
 
 from ..constants import ADDON_DIR_NAME
+from ..ui import COLORS
 from .lernplan_decks import (
     effective_today,
     get_kreuzen_tage,
@@ -28,7 +29,7 @@ from .lernplan_schedule import (
 
 GRID_COLUMNS = 20
 GRID_LEGEND = "🟩 gelernt&nbsp;&nbsp;🟧 aktueller Lerntag&nbsp;&nbsp;⬛ offen&nbsp;&nbsp;🟪 Kreuzen-Tag (AMBOSS-Examen)"
-_DONE, _CURRENT, _OPEN, _KREUZEN = "#43a047", "#fb8c00", "#616161", "#7e57c2"
+_DONE, _CURRENT, _OPEN, _KREUZEN = COLORS["success"], COLORS["warning"], COLORS["neutral"], COLORS["kreuzen"]
 
 
 def _tile_color(number: str, finished: set[str], current: str, kreuzen: set[str]) -> str:
@@ -84,16 +85,19 @@ class ProgressTiles(QWidget):
 def progress_grid_html(
     order: list[str], finished: set[str], current: str, topics: dict[str, str], kreuzen: set[str] = frozenset()
 ) -> str:
-    """One colored cell per Lerntag in the user's order: current, finished, open or a Kreuzen-Tag."""
-    cells = []
+    """The Lerntage as square tiles, 20 per row, the same as the Lernplan-Manager's ProgressTiles."""
+    tiles = []
     for number in order:
         color = _tile_color(number, finished, current, kreuzen)
-        cells.append(
-            f'<td bgcolor="{color}" align="center" width="24" title="{number} - {html.escape(topics.get(number, ""))}">'
-            f'<font color="#ffffff">{int(number):02d}</font></td>'
-        )
-    rows = ("<tr>" + "".join(cells[i : i + GRID_COLUMNS]) + "</tr>" for i in range(0, len(cells), GRID_COLUMNS))
-    return '<table cellspacing="2" cellpadding="2">' + "".join(rows) + "</table>"
+        tip = html.escape(f"{number} - {topics.get(number, '')}", quote=True)
+        tiles.append(f'<div title="{tip}" style="background:{color};">{int(number):02d}</div>')
+    return (
+        f'<div class="lt-grid" style="display:grid;grid-template-columns:repeat({GRID_COLUMNS},26px);gap:3px;'
+        'justify-content:start;font-size:12px;font-weight:600;color:#ffffff;">'
+        '<style>.lt-grid div{height:26px;line-height:26px;text-align:center;border-radius:4px;}</style>'
+        + "".join(tiles)
+        + "</div>"
+    )
 
 
 def summary_lines(done: int, total: int, finish: datetime.date | None, m2: datetime.date | None) -> list[str]:
@@ -146,7 +150,7 @@ def deck_browser_progress_hk(deck_browser, content) -> None:
             '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">'
             f"<b>📚 Lernplan</b><span>{title}</span></div>"
             '<div style="background:rgba(128,128,128,.25);border-radius:6px;height:12px;margin:8px 0;overflow:hidden;">'
-            f'<div style="width:{pct}%;background:{"#e53935" if behind else _DONE};height:100%;"></div></div>'
+            f'<div style="width:{pct}%;background:{COLORS["danger"] if behind else _DONE};height:100%;"></div></div>'
             f'<div style="opacity:.85;">{info}</div>'
             f'<div style="margin-top:8px;">{progress_grid_html(order, finished, current, topics, set(get_kreuzen_tage(lerntage, count)))}'
             f'<small>{GRID_LEGEND}</small></div></div>'

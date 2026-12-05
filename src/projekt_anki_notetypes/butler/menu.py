@@ -41,7 +41,7 @@ def add_setup_wizard_action(menu):
 
 
 def add_maintenance_action(menu):
-    action = QAction("🧹 Wartung & Einstellungen", mw)
+    action = QAction("🧹 Wartung && Einstellungen", mw)
     set_action_no_role(action)
     action.triggered.connect(lambda: open_maintenance_dialog())
     menu.addAction(action)

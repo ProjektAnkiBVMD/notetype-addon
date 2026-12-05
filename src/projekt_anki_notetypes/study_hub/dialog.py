@@ -65,6 +65,8 @@ from ..ui import (
     make_header,
     make_wrapped_radio,
     resolve_parent,
+    set_role,
+    set_state,
 )
 from . import smart_decks
 from .tag_index import (
@@ -115,7 +117,7 @@ class _ClickableYieldCard(QFrame):
     def __init__(self, radio: QRadioButton, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._radio = radio
-        self.setObjectName("ankizin_card")
+        set_role(self, "card")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mouseReleaseEvent(self, event) -> None:
@@ -129,7 +131,7 @@ class _AnkizinTopicTree(QTreeWidget):
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setObjectName("ankizin_topic_tree")
+        set_role(self, "card")
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self._hover_index = QModelIndex()
@@ -278,14 +280,14 @@ class AnkizinStudyHubDialog(QDialog):
         hdr_row.setSpacing(8)
 
         self._smart_nav_btn = QPushButton("📌 Smart-Stapel")
-        self._smart_nav_btn.setObjectName("secondary")
+        set_role(self._smart_nav_btn, "secondary")
         self._smart_nav_btn.setAutoDefault(False)
         self._smart_nav_btn.setToolTip("Eigene gefilterte Smart-Lernstapel ansehen und verwalten")
         self._smart_nav_btn.clicked.connect(self._toggle_smart_page)
         hdr_row.addWidget(self._smart_nav_btn)
 
         maint_btn = QPushButton("Wartung")
-        maint_btn.setObjectName("secondary")
+        set_role(maint_btn, "secondary")
         maint_btn.setAutoDefault(False)
         maint_btn.clicked.connect(self._open_maintenance)
         hdr_row.addWidget(maint_btn)
@@ -313,15 +315,15 @@ class AnkizinStudyHubDialog(QDialog):
         lay.setContentsMargins(48, 36, 48, 36)
         lay.addStretch()
 
-        card, card_lay = make_card("ankizin_card", padding=(28, 24, 28, 24))
+        card, card_lay = make_card(padding=(28, 24, 28, 24))
         card_lay.setSpacing(12)
 
         self._load_title = QLabel("<b>Deine Ankizin-Themen werden geladen…</b>")
         self._load_title.setWordWrap(True)
-        self._load_title.setStyleSheet("font-size: 16px;")
+        set_role(self._load_title, "title")
         self._load_sub = QLabel("Einen kurzen Moment — wir ordnen deine Kapitel und zählen aktive Karten.")
         self._load_sub.setWordWrap(True)
-        self._load_sub.setStyleSheet("font-size: 13px; color: palette(placeholderText);")
+        set_role(self._load_sub, "muted")
 
         self._load_prog = QProgressBar()
         self._load_prog.setRange(0, 0)
@@ -343,11 +345,11 @@ class AnkizinStudyHubDialog(QDialog):
             row.setSpacing(10)
             bar = QFrame()
             bar.setFixedHeight(14)
-            bar.setStyleSheet(f"background-color: {COLORS['muted_bg']}; border-radius: 7px;")
+            set_role(bar, "skeleton")
             count_pill = QFrame()
             count_pill.setFixedHeight(14)
             count_pill.setFixedWidth(48)
-            count_pill.setStyleSheet(f"background-color: {COLORS['muted_bg']}; border-radius: 7px;")
+            set_role(count_pill, "skeleton")
             row.addWidget(bar, fill_pct)
             row.addStretch(100 - fill_pct)
             row.addWidget(count_pill)
@@ -374,9 +376,9 @@ class AnkizinStudyHubDialog(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(48, 48, 48, 48)
         lay.addStretch()
-        card, card_lay = make_card("ankizin_card_accent", padding=(24, 22, 24, 22))
+        card, card_lay = make_card(padding=(24, 22, 24, 22))
         title = QLabel("<b>Noch kein Ankizin-Deck gefunden</b>")
-        title.setStyleSheet("font-size: 16px;")
+        set_role(title, "title")
         desc = QLabel(
             "Starte einfach unseren Einrichtungs-Assistenten — er installiert AnkiCollab und lädt das "
             "aktuelle Ankizin-Deck automatisch für dich herunter."
@@ -408,7 +410,7 @@ class AnkizinStudyHubDialog(QDialog):
 
         self._step_btns: list[QPushButton] = []
         for idx, title in enumerate(_STEP_TITLES):
-            btn = QPushButton(escape_qt_mnemonic(title))
+            btn = set_role(QPushButton(escape_qt_mnemonic(title)), "chip")
             btn.setAutoDefault(False)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _=False, s=idx: self._go_to_step(s))
@@ -416,7 +418,7 @@ class AnkizinStudyHubDialog(QDialog):
             stepper_row.addWidget(btn)
             if idx < len(_STEP_TITLES) - 1:
                 sep = QLabel("›")
-                sep.setStyleSheet("color: palette(placeholderText); font-size: 15px; font-weight: 600;")
+                set_role(sep, "section")
                 stepper_row.addWidget(sep)
 
         stepper_row.addStretch()
@@ -435,11 +437,8 @@ class AnkizinStudyHubDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setObjectName(name)
-        scroll.setStyleSheet(f"#{name} {{ border: none; background: transparent; }}")
-        content = QWidget()
-        content.setObjectName(f"{name}_wrap")
-        content.setStyleSheet(f"#{name}_wrap {{ background: transparent; }}")
+        set_role(scroll, "plain")
+        content = set_role(QWidget(), "plain")
         content_lay = QVBoxLayout(content)
         content_lay.setContentsMargins(2, 2, 4, 6)
         content_lay.setSpacing(12)
@@ -453,12 +452,12 @@ class AnkizinStudyHubDialog(QDialog):
         lay.setSpacing(10)
 
         # Nachzügler banner: shown only when active (>=90%) topics received new suspended cards
-        self._straggler_banner, sb_lay = make_card("ankizin_card_accent", padding=(12, 9, 12, 9))
+        self._straggler_banner, sb_lay = make_card(padding=(12, 9, 12, 9))
         sb_row = QHBoxLayout()
         sb_row.setSpacing(10)
         self._straggler_lbl = QLabel()
         self._straggler_lbl.setWordWrap(True)
-        self._straggler_lbl.setStyleSheet("font-size: 12px;")
+        set_role(self._straggler_lbl, "muted")
         sb_row.addWidget(self._straggler_lbl, 1)
         self._straggler_btn = QPushButton("Nachzügler freischalten")
         self._straggler_btn.setAutoDefault(False)
@@ -469,7 +468,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._straggler_banner.setVisible(False)
         lay.addWidget(self._straggler_banner)
 
-        topic_card, card_lay = make_card("ankizin_card", padding=(14, 12, 14, 12))
+        topic_card, card_lay = make_card(padding=(14, 12, 14, 12))
         card_lay.setSpacing(8)
 
         # Category pills strip
@@ -497,7 +496,7 @@ class AnkizinStudyHubDialog(QDialog):
         filter_row.addStretch()
 
         sort_lbl = QLabel("Sortierung:")
-        sort_lbl.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
+        set_role(sort_lbl, "muted")
         self._sort_combo = QComboBox()
         self._sort_combo.addItem("Alphabetisch", "alpha")
         self._sort_combo.addItem("Nach Größe", "size")
@@ -510,7 +509,7 @@ class AnkizinStudyHubDialog(QDialog):
         filter_row.addWidget(self._sort_combo)
 
         self._clear_sel_btn = QPushButton("Auswahl aufheben")
-        self._clear_sel_btn.setObjectName("ghost")
+        set_role(self._clear_sel_btn, "secondary")
         self._clear_sel_btn.setAutoDefault(False)
         self._clear_sel_btn.setVisible(False)
         self._clear_sel_btn.clicked.connect(self._clear_checked)
@@ -523,9 +522,9 @@ class AnkizinStudyHubDialog(QDialog):
         fb_row.setContentsMargins(2, 2, 2, 2)
         fb_row.setSpacing(8)
         self._fallback_lbl = QLabel()
-        self._fallback_lbl.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
+        set_role(self._fallback_lbl, "muted")
         self._fallback_btn = QPushButton("In allen Bereichen suchen")
-        self._fallback_btn.setObjectName("ghost")
+        set_role(self._fallback_btn, "secondary")
         self._fallback_btn.setAutoDefault(False)
         self._fallback_btn.clicked.connect(self._enable_all_categories_search)
         fb_row.addWidget(self._fallback_lbl)
@@ -543,7 +542,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._jump_lerntag_btn.setAutoDefault(False)
         self._jump_lerntag_btn.clicked.connect(self._jump_to_current_lerntag)
         self._lernplan_mgr_btn = QPushButton("Lernplan-Manager →")
-        self._lernplan_mgr_btn.setObjectName("secondary")
+        set_role(self._lernplan_mgr_btn, "secondary")
         self._lernplan_mgr_btn.setAutoDefault(False)
         self._lernplan_mgr_btn.clicked.connect(self._open_lernplan)
         lp_row.addWidget(self._jump_lerntag_btn)
@@ -571,12 +570,12 @@ class AnkizinStudyHubDialog(QDialog):
         lay.addWidget(topic_card, 1)
 
         # Sticky bottom footer bar
-        footer, footer_lay = make_card("ankizin_card_soft", padding=(14, 10, 14, 10))
+        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
         foot_row = QHBoxLayout()
         foot_row.setSpacing(12)
         self._step1_summary_lbl = QLabel()
         self._step1_summary_lbl.setWordWrap(True)
-        self._step1_summary_lbl.setStyleSheet("font-size: 13px;")
+        set_role(self._step1_summary_lbl, "body")
         foot_row.addWidget(self._step1_summary_lbl, 1)
 
         self._to_step2_btn = QPushButton("Weiter: Wichtigkeit wählen →")
@@ -597,15 +596,15 @@ class AnkizinStudyHubDialog(QDialog):
         scroll, content_lay = self._make_vertical_scroll("hub_step2_scroll")
 
         # Selection summary header card
-        sel_card, sel_lay = make_card("ankizin_card", padding=(16, 12, 16, 12))
+        sel_card, sel_lay = make_card(padding=(16, 12, 16, 12))
         sel_top = QHBoxLayout()
         sel_top.setSpacing(10)
         self._sel_title = QLabel()
         self._sel_title.setWordWrap(True)
-        self._sel_title.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {COLORS['accent']};")
+        set_role(self._sel_title, "title")
         sel_top.addWidget(self._sel_title, 1)
         change_topic_btn = QPushButton("Thema ändern")
-        change_topic_btn.setObjectName("ghost")
+        set_role(change_topic_btn, "secondary")
         change_topic_btn.setAutoDefault(False)
         change_topic_btn.clicked.connect(lambda: self._go_to_step(0))
         sel_top.addWidget(change_topic_btn, 0, Qt.AlignmentFlag.AlignTop)
@@ -613,16 +612,16 @@ class AnkizinStudyHubDialog(QDialog):
 
         self._sel_crumb = QLabel()
         self._sel_crumb.setWordWrap(True)
-        self._sel_crumb.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
+        set_role(self._sel_crumb, "muted")
         self._sel_bar = QProgressBar()
         self._sel_bar.setTextVisible(False)
         self._sel_bar.setFixedHeight(7)
         self._sel_stats_lbl = QLabel()
         self._sel_stats_lbl.setWordWrap(True)
-        self._sel_stats_lbl.setStyleSheet("font-size: 12px;")
+        set_role(self._sel_stats_lbl, "muted")
         self._sel_stages_lbl = QLabel()
         self._sel_stages_lbl.setWordWrap(True)
-        self._sel_stages_lbl.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
+        set_role(self._sel_stages_lbl, "muted")
         sel_lay.addWidget(self._sel_crumb)
         sel_lay.addWidget(self._sel_bar)
         sel_lay.addWidget(self._sel_stats_lbl)
@@ -631,7 +630,7 @@ class AnkizinStudyHubDialog(QDialog):
 
         prompt_lbl = QLabel("<b>Wie ausführlich möchtest du dieses Thema lernen?</b>")
         prompt_lbl.setWordWrap(True)
-        prompt_lbl.setStyleSheet("font-size: 14px; padding-left: 2px;")
+        set_role(prompt_lbl, "body")
         content_lay.addWidget(prompt_lbl)
 
         self._yield_group = QButtonGroup(self)
@@ -661,11 +660,11 @@ class AnkizinStudyHubDialog(QDialog):
         lay.addWidget(scroll, 1)
 
         # Sticky bottom footer bar
-        footer, footer_lay = make_card("ankizin_card_soft", padding=(14, 10, 14, 10))
+        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
         foot_row = QHBoxLayout()
         foot_row.setSpacing(12)
         back_btn = QPushButton("← Zurück zu Schritt 1")
-        back_btn.setObjectName("secondary")
+        set_role(back_btn, "secondary")
         back_btn.setAutoDefault(False)
         back_btn.clicked.connect(lambda: self._go_to_step(0))
         foot_row.addWidget(back_btn)
@@ -688,16 +687,16 @@ class AnkizinStudyHubDialog(QDialog):
         scroll, content_lay = self._make_vertical_scroll("hub_step3_scroll")
 
         # Compact recap card
-        recap_card, recap_lay = make_card("ankizin_card_soft", padding=(14, 11, 14, 11))
+        recap_card, recap_lay = make_card(padding=(14, 11, 14, 11))
         recap_row = QHBoxLayout()
         recap_row.setSpacing(10)
         self._step3_recap_lbl = QLabel()
         self._step3_recap_lbl.setWordWrap(True)
-        self._step3_recap_lbl.setStyleSheet("font-size: 13px;")
+        set_role(self._step3_recap_lbl, "body")
         recap_row.addWidget(self._step3_recap_lbl, 1)
 
         change_yield_btn = QPushButton("Wichtigkeit ändern")
-        change_yield_btn.setObjectName("ghost")
+        set_role(change_yield_btn, "secondary")
         change_yield_btn.setAutoDefault(False)
         change_yield_btn.clicked.connect(lambda: self._go_to_step(1))
         recap_row.addWidget(change_yield_btn, 0, Qt.AlignmentFlag.AlignTop)
@@ -706,11 +705,11 @@ class AnkizinStudyHubDialog(QDialog):
 
         prompt_lbl = QLabel("<b>Wie möchtest du diese Karten lernen?</b>")
         prompt_lbl.setWordWrap(True)
-        prompt_lbl.setStyleSheet("font-size: 14px; padding-left: 2px;")
+        set_role(prompt_lbl, "body")
         content_lay.addWidget(prompt_lbl)
 
         # Mode selection card
-        mode_card, mode_lay = make_card("ankizin_card", padding=(16, 14, 16, 14))
+        mode_card, mode_lay = make_card(padding=(16, 14, 16, 14))
         mode_lay.setSpacing(10)
         self._mode_group = QButtonGroup(self)
         w_unsusp, self._mode_unsusp_rb = make_wrapped_radio(
@@ -744,11 +743,7 @@ class AnkizinStudyHubDialog(QDialog):
         # Daily new-card limit explanation banner
         self._limit_hint_lbl = QLabel()
         self._limit_hint_lbl.setWordWrap(True)
-        self._limit_hint_lbl.setStyleSheet(
-            "padding: 10px 12px; border-radius: 9px; font-size: 12px; "
-            "background-color: rgba(245, 158, 11, 0.12); "
-            "border: 1px solid rgba(245, 158, 11, 0.35);"
-        )
+        set_role(self._limit_hint_lbl, "notice")
         self._limit_hint_lbl.setVisible(False)
         content_lay.addWidget(self._limit_hint_lbl)
 
@@ -756,11 +751,11 @@ class AnkizinStudyHubDialog(QDialog):
         sec_row = QHBoxLayout()
         sec_row.setSpacing(8)
         self._suspend_btn = QPushButton("Auswahl pausieren")
-        self._suspend_btn.setObjectName("secondary")
+        set_role(self._suspend_btn, "secondary")
         self._suspend_btn.setAutoDefault(False)
         self._suspend_btn.clicked.connect(self._on_suspend_selected)
         self._post_exam_btn = QPushButton("Nach Klausur: Nur High Yield behalten")
-        self._post_exam_btn.setObjectName("secondary")
+        set_role(self._post_exam_btn, "secondary")
         self._post_exam_btn.setAutoDefault(False)
         self._post_exam_btn.setToolTip(
             "Behält Highest Yield & High Yield aktiv und pausiert alle unwichtigeren Karten dieses Themas."
@@ -775,11 +770,11 @@ class AnkizinStudyHubDialog(QDialog):
         lay.addWidget(scroll, 1)
 
         # Sticky bottom footer bar
-        footer, footer_lay = make_card("ankizin_card_soft", padding=(14, 10, 14, 10))
+        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
         foot_row = QHBoxLayout()
         foot_row.setSpacing(12)
         back_btn = QPushButton("← Zurück zu Schritt 2")
-        back_btn.setObjectName("secondary")
+        set_role(back_btn, "secondary")
         back_btn.setAutoDefault(False)
         back_btn.clicked.connect(lambda: self._go_to_step(1))
         foot_row.addWidget(back_btn)
@@ -800,14 +795,14 @@ class AnkizinStudyHubDialog(QDialog):
 
         top_row = QHBoxLayout()
         back_btn = QPushButton("← Zurück zu den Themen")
-        back_btn.setObjectName("secondary")
+        set_role(back_btn, "secondary")
         back_btn.setAutoDefault(False)
         back_btn.clicked.connect(self._toggle_smart_page)
         top_row.addWidget(back_btn)
         top_row.addStretch()
         lay.addLayout(top_row)
 
-        info, info_lay = make_card("ankizin_card_soft", padding=(12, 10, 12, 10))
+        info, info_lay = make_card(padding=(12, 10, 12, 10))
         info_txt = QLabel(
             "<b>Was sind Smart-Lernstapel?</b><br>"
             "Smart-Lernstapel bündeln ausgewählte Karten vorübergehend in einem eigenen Stapel — ohne dass "
@@ -822,11 +817,9 @@ class AnkizinStudyHubDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setObjectName("smart_decks_scroll")
-        scroll.setStyleSheet("#smart_decks_scroll { border: none; background: transparent; }")
+        set_role(scroll, "plain")
         self._smart_container = QWidget()
-        self._smart_container.setObjectName("smart_decks_wrap")
-        self._smart_container.setStyleSheet("#smart_decks_wrap { background: transparent; }")
+        set_role(self._smart_container, "plain")
         self._smart_lay = QVBoxLayout(self._smart_container)
         self._smart_lay.setContentsMargins(0, 0, 4, 0)
         self._smart_lay.setSpacing(8)
@@ -931,24 +924,10 @@ class AnkizinStudyHubDialog(QDialog):
             if is_done:
                 plain = label.split(" ", 1)[1] if " " in label else label
                 btn.setText(escape_qt_mnemonic(f"✓ {plain}"))
-                btn.setStyleSheet(
-                    "QPushButton { background: rgba(16, 185, 129, 0.14); color: palette(text); "
-                    "border: 1px solid rgba(16, 185, 129, 0.40); border-radius: 13px; "
-                    "padding: 5px 12px; font-size: 12px; font-weight: 600; }"
-                )
+                set_state(btn, "done")
             else:
                 btn.setText(escape_qt_mnemonic(label))
-                if is_active:
-                    btn.setStyleSheet(
-                        f"QPushButton {{ background: {COLORS['accent']}; color: white; border: none; "
-                        "border-radius: 13px; padding: 5px 13px; font-size: 12px; font-weight: 700; }"
-                    )
-                else:
-                    btn.setStyleSheet(
-                        f"QPushButton {{ background: {COLORS['muted_bg']}; color: palette(text); "
-                        f"border: 1px solid {COLORS['border']}; border-radius: 13px; "
-                        "padding: 5px 12px; font-size: 12px; font-weight: 500; }"
-                    )
+                set_state(btn, "active" if is_active else "idle")
 
     # ── Category & Filter Refresh ────────────────────────────────────────────
 
@@ -969,7 +948,7 @@ class AnkizinStudyHubDialog(QDialog):
             self._active_category = avail_keys[0]
 
         for key, label, tip in avail:
-            btn = QPushButton(escape_qt_mnemonic(label))
+            btn = set_role(QPushButton(escape_qt_mnemonic(label)), "chip")
             btn.setCheckable(True)
             btn.setAutoDefault(False)
             btn.setToolTip(tip)
@@ -985,20 +964,7 @@ class AnkizinStudyHubDialog(QDialog):
         for key, btn in self._cat_buttons.items():
             active = key == self._active_category
             btn.setChecked(active)
-            if active:
-                btn.setStyleSheet(
-                    "QPushButton { "
-                    f"background: {COLORS['accent']}; color: white; border: none; "
-                    "border-radius: 13px; padding: 5px 11px; font-size: 12px; font-weight: 600; }"
-                )
-            else:
-                btn.setStyleSheet(
-                    "QPushButton { "
-                    f"background: {COLORS['muted_bg']}; color: palette(text); "
-                    f"border: 1px solid {COLORS['border']}; border-radius: 13px; "
-                    "padding: 5px 11px; font-size: 12px; font-weight: 500; }"
-                    f"QPushButton:hover {{ border-color: {COLORS['accent']}; }}"
-                )
+            set_state(btn, "active" if active else "idle")
 
     def _switch_category(self, key: str, save: bool = True) -> None:
         self._active_category = key
@@ -1602,12 +1568,7 @@ class AnkizinStudyHubDialog(QDialog):
             badge.setText(f"{yst.total} Karten")
             card = self._yield_cards.get(ykey)
             if card is not None:
-                is_sel = ykey == self._yield_preset
-                target_name = "ankizin_card_accent" if is_sel else "ankizin_card"
-                if card.objectName() != target_name:
-                    card.setObjectName(target_name)
-                    card.style().unpolish(card)
-                    card.style().polish(card)
+                set_state(card, "selected" if ykey == self._yield_preset else "idle")
 
         self._to_step3_btn.setEnabled(st.total > 0)
         self._to_step3_btn.setText(f"Weiter: Freischalten ({st.total} Karten) →")
@@ -1936,7 +1897,7 @@ class AnkizinStudyHubDialog(QDialog):
         if items is None:
             items = smart_decks.list_smart_decks(mw.col, get_addon_conf()) if (mw and mw.col) else []
         if not items:
-            c, cl = make_card("ankizin_card_soft", padding=(18, 16, 18, 16))
+            c, cl = make_card(padding=(18, 16, 18, 16))
             lbl = QLabel(
                 "Du hast noch keine Smart-Lernstapel erstellt.<br>"
                 "Wähle ein Thema aus und klicke unter Schritt 3 auf <i>„Als Smart-Lernstapel erstellen“</i>."
@@ -1948,7 +1909,7 @@ class AnkizinStudyHubDialog(QDialog):
             return
 
         for sd in items:
-            card, cl = make_card("ankizin_card", padding=(14, 12, 14, 12))
+            card, cl = make_card(padding=(14, 12, 14, 12))
             top = QHBoxLayout()
             title = QLabel(f"<b>{_html.escape(sd.name)}</b>")
             title.setWordWrap(True)
@@ -1961,7 +1922,7 @@ class AnkizinStudyHubDialog(QDialog):
             btns = QHBoxLayout()
             if sd.lifecycle == "daily":
                 reb = QPushButton("Jetzt aktualisieren")
-                reb.setObjectName("secondary")
+                set_role(reb, "secondary")
                 reb.setAutoDefault(False)
                 reb.clicked.connect(lambda _=False, d=sd.deck_id: self._rebuild_one_smart_deck(d))
                 btns.addWidget(reb)
@@ -1969,13 +1930,13 @@ class AnkizinStudyHubDialog(QDialog):
             toggle_btn = QPushButton(
                 "Auf „Einmalig“ umstellen" if sd.lifecycle == "daily" else "Auf „Täglich (is:due)“ umstellen"
             )
-            toggle_btn.setObjectName("secondary")
+            set_role(toggle_btn, "secondary")
             toggle_btn.setAutoDefault(False)
             toggle_btn.clicked.connect(lambda _=False, d=sd.deck_id: self._toggle_smart_lifecycle(d))
             btns.addWidget(toggle_btn)
 
             dissolve_btn = QPushButton("Auflösen (Karten behalten)")
-            dissolve_btn.setObjectName("danger_outline")
+            set_role(dissolve_btn, "danger")
             dissolve_btn.setAutoDefault(False)
             dissolve_btn.clicked.connect(lambda _=False, d=sd.deck_id: self._dissolve_smart_deck(d))
             btns.addWidget(dissolve_btn)

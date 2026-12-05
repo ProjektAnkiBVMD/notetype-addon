@@ -21,8 +21,8 @@ from aqt.utils import askUser, showInfo, tooltip
 
 from ..compat import begin_undo_entry, finish_undo_entry, get_addon_conf, make_op_changes, write_addon_conf
 from ..ui import (
-    COLORS,
     SegmentedControl,
+    escape_qt_mnemonic,
     apply_ankizin_style,
     disable_auto_default,
     fit_dialog_to_screen,
@@ -31,6 +31,7 @@ from ..ui import (
     make_header,
     make_wrapped_checkbox,
     resolve_parent,
+    set_role,
 )
 from . import engine
 
@@ -125,8 +126,7 @@ class MaintenanceDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setObjectName("maint_scroll")
-        scroll.setStyleSheet("#maint_scroll { border: none; background: transparent; }")
+        set_role(scroll, "plain")
         body = QWidget()
         body_lay = QVBoxLayout(body)
         body_lay.setContentsMargins(18, 16, 18, 16)
@@ -167,7 +167,7 @@ class MaintenanceDialog(QDialog):
         self._update_now_btn = QPushButton("Jetzt nach Updates suchen")
         self._update_now_btn.clicked.connect(self._on_update_collab)
         self._wizard_btn = QPushButton("Einrichtungs-Assistent öffnen")
-        self._wizard_btn.setObjectName("secondary")
+        set_role(self._wizard_btn, "secondary")
         self._wizard_btn.clicked.connect(self._on_open_wizard)
         r1.addWidget(self._update_now_btn)
         r1.addWidget(self._wizard_btn)
@@ -201,10 +201,10 @@ class MaintenanceDialog(QDialog):
         self._del_unlearned_btn = QPushButton("Ungelernte !DELETE löschen")
         self._del_unlearned_btn.clicked.connect(lambda: self._on_delete_marked(False))
         self._del_all_btn = QPushButton("Alle !DELETE löschen")
-        self._del_all_btn.setObjectName("danger_outline")
+        set_role(self._del_all_btn, "danger")
         self._del_all_btn.clicked.connect(lambda: self._on_delete_marked(True))
-        self._db_check_btn = QPushButton("Leere Karten & Datenbank prüfen")
-        self._db_check_btn.setObjectName("secondary")
+        self._db_check_btn = QPushButton(escape_qt_mnemonic("Leere Karten & Datenbank prüfen"))
+        set_role(self._db_check_btn, "secondary")
         self._db_check_btn.clicked.connect(self._on_housekeeping)
         r2.addWidget(self._del_unlearned_btn)
         r2.addWidget(self._del_all_btn)
@@ -241,7 +241,7 @@ class MaintenanceDialog(QDialog):
         self._apply_fsrs_btn = QPushButton("Empfohlene Einstellungen anwenden")
         self._apply_fsrs_btn.clicked.connect(self._on_apply_fsrs)
         self._flag_hy_btn = QPushButton("High-Yield farblich flaggen")
-        self._flag_hy_btn.setObjectName("secondary")
+        set_role(self._flag_hy_btn, "secondary")
         self._flag_hy_btn.setToolTip("Markiert stark gelbe Karten rot und leicht gelbe orange (nur ohne eigene Flagge).")
         self._flag_hy_btn.clicked.connect(self._on_flag_high_yield)
         r3.addWidget(self._apply_fsrs_btn)
@@ -278,19 +278,18 @@ class MaintenanceDialog(QDialog):
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setFixedHeight(1)
-        line.setStyleSheet(f"background-color: {COLORS['border']}; border: none;")
+        set_role(line, "hline")
         root.addWidget(line)
 
         footer = QHBoxLayout()
         footer.setContentsMargins(18, 12, 18, 12)
         footer.addStretch()
-        self._save_btn = QPushButton("Einstellungen speichern")
-        self._save_btn.setObjectName("secondary")
+        self._save_btn = QPushButton("Einstellungen speichern")  # the footer's one primary action
         self._save_btn.clicked.connect(self._on_save_prefs)
-        self._close_btn = QPushButton("Fertig")
+        self._close_btn = set_role(QPushButton("Fertig"), "secondary")
         self._close_btn.clicked.connect(self._on_save_and_close)
+        footer.addWidget(self._close_btn)  # secondary left, the primary action at the far right (as in the Lernplan-Manager)
         footer.addWidget(self._save_btn)
-        footer.addWidget(self._close_btn)
         root.addLayout(footer)
 
     def _refresh_status(self) -> None:

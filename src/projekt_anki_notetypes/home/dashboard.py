@@ -8,9 +8,10 @@ from aqt import mw
 
 from ..constants import ADDON_DIR_NAME
 from ..onboarding import engine
+from ..ui import COLORS
 from ..onboarding.maintenance import get_pending_reviewed_deletes
 
-_CSS = """
+_CSS_TEMPLATE = """
 <style>
 .ankizin-home-card {
   margin: 14px auto 0;
@@ -38,24 +39,29 @@ _CSS = """
 }
 .ankizin-btn-primary {
   display: inline-block;
-  padding: 7px 14px;
+  box-sizing: border-box;
+  padding: 7px 16px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #3B82D6;
+  background: __ACCENT__;
   color: #ffffff !important;
   font-weight: 600;
   text-decoration: none;
   font-size: 13px;
+  line-height: 1.2;
 }
-.ankizin-btn-primary:hover { background: #2B6BB8; }
+.ankizin-btn-primary:hover { background: __ACCENT_DIM__; }
 .ankizin-btn-secondary {
   display: inline-block;
-  padding: 6px 12px;
+  box-sizing: border-box;
+  padding: 7px 16px;
   border-radius: 8px;
-  border: 1px solid rgba(128, 128, 128, 0.35);
+  border: 1px solid __CONTROL_BORDER__;
   color: inherit !important;
   font-weight: 600;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.2;
 }
 .ankizin-btn-secondary:hover { background: rgba(59, 130, 214, 0.12); }
 .ankizin-pill-ok {
@@ -63,7 +69,7 @@ _CSS = """
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(46, 158, 91, 0.16);
-  color: #2E9E5B !important;
+  color: __SUCCESS__ !important;
   font-weight: 600;
   font-size: 12px;
   text-decoration: none;
@@ -73,7 +79,7 @@ _CSS = """
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(217, 119, 6, 0.18);
-  color: #D97706 !important;
+  color: __WARNING__ !important;
   font-weight: 600;
   font-size: 12px;
   text-decoration: none;
@@ -85,6 +91,13 @@ _CSS = """
 }
 </style>
 """
+_CSS = (
+    _CSS_TEMPLATE.replace("__ACCENT__", COLORS["accent"])
+    .replace("__ACCENT_DIM__", COLORS["accent_dim"])
+    .replace("__SUCCESS__", COLORS["success"])
+    .replace("__WARNING__", COLORS["warning"])
+    .replace("__CONTROL_BORDER__", COLORS["control_border"])
+)
 
 
 def render_home_banner_html(
@@ -135,7 +148,7 @@ def render_home_banner_html(
         return (
             _CSS
             + '<div class="ankizin-home-card">'
-            + f'<div style="font-weight:700;font-size:14px;color:#3B82D6;margin-bottom:4px;">★ {title}</div>'
+            + f'<div style="font-weight:700;font-size:14px;color:{COLORS["accent"]};margin-bottom:4px;">★ {title}</div>'
             + f'<div style="opacity:0.9;margin-bottom:10px;">{subtitle}</div>'
             + '<div class="ankizin-home-row">'
             + f'<a class="ankizin-btn-primary" href="#" onclick="pycmd(\'ankizin:open_wizard\');return false;">{html.escape(cta)} →</a>'
@@ -168,7 +181,7 @@ def render_home_banner_html(
         + '<div class="ankizin-home-row">'
         + '<div class="ankizin-home-actions">'
         + '<a class="ankizin-btn-primary" href="#" onclick="pycmd(\'ankizin:open_hub\');return false;">✨ Themen &amp; Karten wählen</a>'
-        + '<a class="ankizin-btn-secondary" href="#" onclick="pycmd(\'ankizin:open_lernplan\');return false;">📅 Lernplan</a>'
+        + '<a class="ankizin-btn-secondary" href="#" onclick="pycmd(\'ankizin:open_lernplan\');return false;">📅 Lernplan-Manager</a>'
         + "</div>"
         + status_pill
         + "</div></div>"

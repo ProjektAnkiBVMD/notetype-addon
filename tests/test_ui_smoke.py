@@ -188,10 +188,9 @@ def test_study_hub_3step_zero_freeze_and_bounds(qapp, mock_mw, tmp_col, monkeypa
 
     # Zahni toggle is completely gone; TOP-100 filter & sort live in Step 1 topic panel
     assert not hasattr(hub, "_zahni_cb")
-    assert hub._tree.objectName() == "ankizin_topic_tree"
-    assert "QTreeWidget#ankizin_topic_tree" in ANKIZIN_STYLE
-    assert "selection-background-color: transparent" in ANKIZIN_STYLE
-    assert "border-radius: 0px" in ANKIZIN_STYLE
+    assert hub._tree.property("role") == "card"
+    assert 'QTreeWidget[role="card"]::item:selected' in ANKIZIN_STYLE
+    assert "background: transparent" in ANKIZIN_STYLE
     assert hub._search_input.parentWidget() is hub._top100_cb.parentWidget()
 
     # Step 1 card counts always stay fixed on Normal + High + Highest Yield ("standard"),

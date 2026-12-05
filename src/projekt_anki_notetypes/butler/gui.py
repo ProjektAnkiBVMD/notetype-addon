@@ -1,6 +1,8 @@
 from aqt.qt import *
 from aqt.utils import disable_help_button
 
+from ..ui import apply_ankizin_style
+
 
 class _HelperDialog(QDialog):
     """Logo, explanation, checkboxes and one confirm button; subclasses add the checkboxes."""
@@ -15,6 +17,7 @@ class _HelperDialog(QDialog):
         self.setWindowTitle(self.title)
 
         main_layout = QHBoxLayout(self)
+        apply_ankizin_style(self)
         logo_label = QLabel()
         logo_label.setPixmap(
             QPixmap("icons:ankizin.png").scaled(

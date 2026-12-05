@@ -20,12 +20,10 @@ from aqt.qt import (
     QGuiApplication,
     QHBoxLayout,
     QLabel,
-    QPalette,
     QPixmap,
     QPushButton,
     QRadioButton,
     QSize,
-    QSizePolicy,
     Qt,
     QVBoxLayout,
     QWidget,
@@ -37,7 +35,6 @@ RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
 COLORS = {
     "accent": "#3B82D6",
     "accent_dim": "#2B6BB8",
-    "accent_glow": "#5A9CE6",
     "accent_soft": "rgba(59, 130, 214, 0.13)",
     "success": "#2E9E5B",
     "success_soft": "rgba(46, 158, 91, 0.14)",
@@ -49,324 +46,198 @@ COLORS = {
     "danger_soft": "rgba(214, 69, 69, 0.14)",
     "border": "rgba(128, 128, 128, 0.24)",
     "border_medium": "rgba(128, 128, 128, 0.40)",
+    "control_border": "rgba(128, 128, 128, 0.70)",  # fields, checkboxes, radios, outline buttons
+    "text_disabled": "rgba(128, 128, 128, 0.65)",
     "border_accent": "rgba(59, 130, 214, 0.45)",
     "muted_bg": "rgba(128, 128, 128, 0.10)",
-    "scroll_track": "rgba(59, 130, 214, 0.08)",
-    "scroll_handle": "rgba(59, 130, 214, 0.34)",
-    "scroll_handle_hov": "rgba(59, 130, 214, 0.58)",
+    "neutral": "#616161",  # "open" day tiles
+    "kreuzen": "#7E57C2",  # Kreuzen day tiles
 }
 
 C = COLORS
 
+def _glyph(name: str) -> str:
+    """Absolute path of a bundled SVG glyph, for QSS url()."""
+    return (RESOURCES_DIR / "ui" / name).as_posix()
+
+
 ANKIZIN_STYLE = f"""
-QDialog, QWidget {{
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI',
-                 'Helvetica Neue', Ubuntu, sans-serif;
-    font-size: 13px;
+/* One visual language. A role names the kind of widget; a dynamic property
+   (tone, state) names its variant. Inputs, checkboxes, scrollbars and tooltips
+   are left to Anki's own theme. */
+
+QLabel {{ background-color: transparent; }}
+QLabel[role="display"] {{ font-size: 19px; font-weight: 700; color: {C['accent']}; }}
+QLabel[role="title"] {{ font-size: 16px; font-weight: 700; color: {C['accent']}; }}
+QLabel[role="section"] {{ font-size: 12px; font-weight: 600; color: palette(placeholderText); }}
+QLabel[role="label"] {{ font-weight: 600; }}
+QLabel[role="body"] {{ font-size: 13px; }}
+QLabel[role="muted"] {{ font-size: 12px; color: palette(placeholderText); }}
+QLabel[role="notice"] {{ padding: 10px 12px; border-radius: 8px; background-color: {C['warning_soft']}; }}
+QLabel[role="info"] {{ background-color: {C['accent_soft']}; color: {C['accent']}; border-radius: 9px; font-size: 12px; font-weight: 700; }}
+QLabel[role="badge"] {{ padding: 2px 8px; border-radius: 9px; font-size: 12px; font-weight: 600; }}
+QLabel[role="badge"][tone="accent"] {{ background-color: {C['accent_soft']}; color: {C['accent']}; }}
+QLabel[role="badge"][tone="success"] {{ background-color: {C['success_soft']}; color: {C['success']}; }}
+QLabel[role="badge"][tone="warning"] {{ background-color: {C['warning_soft']}; color: {C['warning']}; }}
+QLabel[role="badge"][tone="danger"] {{ background-color: {C['danger_soft']}; color: {C['danger']}; }}
+QLabel[role="badge"][tone="neutral"] {{ background-color: {C['muted_bg']}; color: palette(text); }}
+[role="skeleton"] {{ background-color: {C['muted_bg']}; border-radius: 7px; }}
+
+/* Buttons: accent is the primary action; role="secondary" and role="danger" are the alternatives. */
+QPushButton {{
+    background-color: {C['accent']};
+    color: white;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-weight: 600;
 }}
+QPushButton:hover {{ background-color: {C['accent_dim']}; }}
+QPushButton:disabled {{ background-color: {C['muted_bg']}; color: {C['text_disabled']}; }}
+QPushButton[role="secondary"] {{ background-color: transparent; color: palette(text); border: 1px solid {C['control_border']}; }}
+QPushButton[role="secondary"]:hover {{ background-color: {C['accent_soft']}; border-color: {C['accent']}; color: {C['accent']}; }}
+QPushButton[role="secondary"]:disabled {{ border-color: {C['border']}; color: {C['text_disabled']}; }}
+QPushButton[role="danger"] {{ background-color: transparent; color: {C['danger']}; border: 1px solid {C['danger']}; }}
+QPushButton[role="danger"]:hover {{ background-color: {C['danger_soft']}; }}
+
+/* Chips: toggles for steps, categories and segmented choices. */
+QPushButton[role="chip"] {{
+    background-color: {C['muted_bg']};
+    color: palette(text);
+    border: 1px solid {C['border']};
+    border-radius: 12px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 500;
+}}
+QPushButton[role="chip"]:hover {{ background-color: {C['accent_soft']}; border-color: {C['accent']}; }}
+QPushButton[role="chip"][state="done"] {{ background-color: {C['success_soft']}; border-color: {C['success']}; }}
+QPushButton[role="chip"][state="active"] {{ background-color: {C['accent']}; border-color: {C['accent']}; color: white; font-weight: 600; }}
+
+/* Cards and list surfaces share one frame; state="selected" marks the chosen one. */
+QFrame[role="card"] {{ background-color: palette(base); border: 1px solid {C['border']}; border-radius: 10px; }}
+QFrame[role="card"][state="selected"] {{ background-color: {C['accent_soft']}; border-color: {C['accent']}; }}
+QTreeWidget[role="card"] {{ padding: 4px; }}
+QTreeWidget[role="card"]::item {{ border: none; background: transparent; }}
+QTreeWidget[role="card"]::item:hover, QTreeWidget[role="card"]::item:selected {{ background: transparent; color: palette(text); }}
+
+QProgressBar::chunk {{ background-color: {C['accent']}; border-radius: 4px; }}
+
+QFrame[role="vline"] {{ background-color: {C['border']}; border: none; min-width: 1px; max-width: 1px; }}
+QFrame[role="hline"] {{ background-color: {C['border']}; border: none; min-height: 1px; max-height: 1px; }}
+QWidget[role="plain"], QScrollArea[role="plain"] {{ background-color: transparent; border: none; }}
+
+/* Form controls: one field look for text, numbers and choices. */
+QLineEdit, QSpinBox, QComboBox {{
+    background-color: palette(base);
+    border: 1px solid {C['control_border']};
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: {C['accent']};
+    selection-color: white;
+}}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{ border-color: {C['accent']}; }}
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {C['text_disabled']}; border-color: {C['border']}; }}
+QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox::down-arrow {{ image: url("{_glyph('chevron.svg')}"); width: 10px; height: 10px; }}
+QComboBox QAbstractItemView {{
+    background-color: palette(base);
+    border: 1px solid {C['border']};
+    border-radius: 8px;
+    padding: 4px;
+    selection-background-color: {C['accent']};
+    selection-color: white;
+    outline: none;
+}}
+QComboBox QAbstractItemView::item {{ min-height: 24px; padding: 4px 8px; border-radius: 6px; }}
+QSpinBox::up-button, QSpinBox::down-button {{ border: none; width: 16px; }}
+
+QCheckBox, QRadioButton {{ spacing: 8px; padding: 4px 2px; }}
+QCheckBox::indicator, QRadioButton::indicator {{
+    width: 16px;
+    height: 16px;
+    background-color: palette(base);
+    border: 1px solid {C['control_border']};
+}}
+QCheckBox::indicator {{ border-radius: 4px; }}
+QRadioButton::indicator {{ border-radius: 8px; }}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {C['accent']}; }}
+QCheckBox::indicator:checked {{ image: url("{_glyph('check.svg')}"); background-color: {C['accent']}; border-color: {C['accent']}; }}
+QRadioButton::indicator:checked {{ image: url("{_glyph('dot.svg')}"); background-color: {C['accent']}; border-color: {C['accent']}; }}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{ background-color: {C['muted_bg']}; border-color: {C['border']}; }}
 
 QGroupBox {{
     border: 1px solid {C['border']};
     border-radius: 10px;
-    margin-top: 12px;
+    margin-top: 9px;
     padding: 14px 12px 12px 12px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
 }}
 QGroupBox::title {{
     subcontrol-origin: margin;
     subcontrol-position: top left;
     left: 12px;
-    top: 3px;
-    color: {C['accent']};
+    top: 0px;
+    padding: 0 6px;
+    background-color: palette(window);
+    color: palette(placeholderText);
+    font-size: 12px;
+    font-weight: 600;
 }}
 
-QFrame#ankizin_card, QFrame#card_panel {{
+QListWidget {{
     background-color: palette(base);
     border: 1px solid {C['border']};
-    border-radius: 11px;
-}}
-QFrame#ankizin_card_soft {{
-    background-color: {C['muted_bg']};
-    border: 1px solid {C['border']};
     border-radius: 10px;
-}}
-QFrame#ankizin_card_accent {{
-    background-color: {C['accent_soft']};
-    border: 1px solid {C['border_accent']};
-    border-radius: 10px;
-}}
-
-QLineEdit {{
-    background-color: palette(base);
-    border: 1.5px solid {C['border']};
-    border-radius: 8px;
-    color: palette(text);
-    padding: 7px 12px;
-    font-size: 13px;
-    selection-background-color: {C['accent']};
-    selection-color: white;
-    min-height: 20px;
-}}
-QLineEdit:focus {{
-    border: 1.5px solid {C['accent']};
-}}
-QLineEdit:hover:!focus {{
-    border: 1.5px solid {C['border_medium']};
-}}
-
-QComboBox {{
-    background-color: palette(base);
-    border: 1.5px solid {C['border']};
-    border-radius: 8px;
-    color: palette(text);
-    padding: 6px 28px 6px 12px;
-    font-size: 13px;
-    min-width: 110px;
-    min-height: 20px;
-}}
-QComboBox:focus, QComboBox:on {{
-    border: 1.5px solid {C['accent']};
-}}
-QComboBox:hover:!focus {{
-    border: 1.5px solid {C['border_medium']};
-}}
-QComboBox::drop-down {{
-    border: none;
-    width: 24px;
-    subcontrol-origin: padding;
-    subcontrol-position: right center;
-}}
-QComboBox::down-arrow {{
-    width: 0;
-    height: 0;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid {C['accent']};
-}}
-QComboBox QAbstractItemView {{
-    background-color: palette(base);
-    border: 1.5px solid {C['border_accent']};
-    border-radius: 7px;
-    color: palette(text);
     padding: 4px;
     outline: none;
+}}
+QListWidget::item {{ border-radius: 6px; }}
+QListWidget::item:hover {{ background-color: {C['accent_soft']}; }}
+QListWidget::item:selected {{ background-color: {C['accent']}; color: white; }}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {{ background-color: {C['muted_bg']}; border-radius: 8px; }}
+QCalendarWidget QToolButton {{ background: transparent; border: none; color: palette(text); font-weight: 600; padding: 4px 2px; }}
+QCalendarWidget QToolButton::menu-indicator {{ image: none; width: 0px; height: 0px; }}
+QCalendarWidget QToolButton#qt_calendar_monthbutton {{ padding-right: 0px; margin-right: 0px; }}
+QCalendarWidget QToolButton#qt_calendar_prevmonth, QCalendarWidget QToolButton#qt_calendar_nextmonth {{ font-size: 18px; font-weight: 400; padding: 0 8px; }}
+QCalendarWidget QSpinBox {{ border: none; background: transparent; font-weight: 600; padding: 0 4px; }}
+QCalendarWidget QTableView {{
+    background-color: palette(base);
+    border: 1px solid {C['border']};
+    border-radius: 8px;
+    gridline-color: transparent;
     selection-background-color: {C['accent']};
     selection-color: white;
+    outline: none;
 }}
-QComboBox QAbstractItemView::item {{
-    padding: 6px 10px;
-    border-radius: 4px;
-    min-height: 22px;
-}}
-
-QPushButton {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {C['accent_glow']}, stop:1 {C['accent']});
-    border: none;
-    border-radius: 8px;
-    color: white;
-    padding: 8px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    min-height: 20px;
-}}
-QPushButton:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 #6AAAEF, stop:1 {C['accent_dim']});
-}}
-QPushButton:pressed {{
-    background: {C['accent_dim']};
-}}
-QPushButton:disabled {{
-    background: rgba(128, 128, 128, 0.22);
-    color: rgba(128, 128, 128, 0.65);
-}}
-
-QPushButton#secondary {{
-    background: transparent;
-    border: 1.5px solid {C['border_medium']};
-    color: palette(text);
-    font-weight: 600;
-}}
-QPushButton#secondary:hover {{
-    background: {C['accent_soft']};
-    border: 1.5px solid {C['accent']};
-    color: {C['accent']};
-}}
-QPushButton#secondary:pressed {{
-    background: rgba(59, 130, 214, 0.22);
-}}
-QPushButton#secondary:disabled {{
-    background: transparent;
-    border: 1.5px solid {C['border']};
-    color: rgba(128, 128, 128, 0.55);
-}}
-
-QPushButton#danger {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 #E25C5C, stop:1 {C['danger']});
-    color: white;
-}}
-QPushButton#danger:hover {{
-    background: #BE3838;
-}}
-
-QPushButton#danger_outline {{
-    background: transparent;
-    border: 1.5px solid rgba(214, 69, 69, 0.55);
-    color: {C['danger']};
-    font-weight: 600;
-}}
-QPushButton#danger_outline:hover {{
-    background: {C['danger_soft']};
-    border: 1.5px solid {C['danger']};
-}}
-
-QPushButton#ghost {{
-    background: transparent;
-    border: none;
-    color: {C['accent']};
-    padding: 6px 10px;
-    font-weight: 600;
-}}
-QPushButton#ghost:hover {{
-    background: {C['accent_soft']};
-}}
-
-QCheckBox, QRadioButton {{
-    font-size: 13px;
-    spacing: 9px;
-    padding: 4px 2px;
-}}
-QCheckBox::indicator, QRadioButton::indicator {{
-    width: 17px;
-    height: 17px;
-    border: 1.5px solid {C['border_medium']};
-    background-color: palette(base);
-}}
-QCheckBox::indicator {{
-    border-radius: 5px;
-}}
-QRadioButton::indicator {{
-    border-radius: 9px;
-}}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
-    border: 1.5px solid {C['accent']};
-}}
-QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
-    background-color: {C['accent']};
-    border: 1.5px solid {C['accent']};
-}}
-
-QScrollArea {{
-    border: 1px solid {C['border']};
-    border-radius: 10px;
-}}
-QScrollArea > QWidget > QWidget {{
+QCalendarWidget QTableView::item {{ padding: 4px; }}
+QCalendarWidget QHeaderView::section {{
     background-color: transparent;
+    color: palette(placeholderText);
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px;
 }}
 
-QTreeWidget, QListWidget {{
+QToolButton {{ background: transparent; border: none; color: palette(text); font-weight: 600; }}
+QToolButton:hover {{ color: {C['accent']}; }}
+QToolButton[role="disclosure"] {{ font-size: 15px; font-weight: 600; padding: 2px 0px; }}
+
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 0; }}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{ background: {C['border_medium']}; border-radius: 4px; min-height: 28px; min-width: 28px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
+
+QProgressBar {{ background-color: {C['muted_bg']}; border: none; border-radius: 4px; max-height: 8px; }}
+
+QToolTip {{
     background-color: palette(base);
-    border: 1px solid {C['border']};
-    border-radius: 10px;
-    padding: 4px;
-    outline: none;
-}}
-QTreeWidget {{
-    show-decoration-selected: 1;
-}}
-QListWidget::item {{
-    padding: 5px 6px;
+    color: palette(text);
+    border: 1px solid {C['border_medium']};
     border-radius: 6px;
-}}
-QTreeWidget::item {{
-    padding: 5px 6px;
-    border: none;
-    border-radius: 0px;
-}}
-QTreeWidget::item:hover, QListWidget::item:hover {{
-    background-color: {C['accent_soft']};
-}}
-QTreeWidget::item:selected, QListWidget::item:selected {{
-    background-color: rgba(59, 130, 214, 0.22);
-    color: palette(text);
-}}
-QTreeWidget#ankizin_topic_tree {{
-    selection-background-color: transparent;
-    show-decoration-selected: 0;
-}}
-QTreeWidget#ankizin_topic_tree::item {{
-    padding: 5px 6px;
-    border: none;
-    border-radius: 0px;
-    background: transparent;
-}}
-QTreeWidget#ankizin_topic_tree::item:hover,
-QTreeWidget#ankizin_topic_tree::item:selected,
-QTreeWidget#ankizin_topic_tree::item:selected:hover,
-QTreeWidget#ankizin_topic_tree::item:selected:active,
-QTreeWidget#ankizin_topic_tree::item:selected:!active {{
-    background: transparent;
-    color: palette(text);
-}}
-
-QScrollBar:vertical {{
-    background: {C['scroll_track']};
-    width: 7px;
-    border-radius: 3px;
-    margin: 2px;
-}}
-QScrollBar::handle:vertical {{
-    background: {C['scroll_handle']};
-    border-radius: 3px;
-    min-height: 24px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: {C['scroll_handle_hov']};
-}}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
-
-QScrollBar:horizontal {{
-    background: {C['scroll_track']};
-    height: 7px;
-    border-radius: 3px;
-    margin: 2px;
-}}
-QScrollBar::handle:horizontal {{
-    background: {C['scroll_handle']};
-    border-radius: 3px;
-    min-width: 24px;
-}}
-QScrollBar::handle:horizontal:hover {{
-    background: {C['scroll_handle_hov']};
-}}
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; }}
-
-QProgressBar {{
-    background-color: {C['muted_bg']};
-    border: none;
-    border-radius: 4px;
-    height: 8px;
-    text-align: center;
-}}
-QProgressBar::chunk {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 {C['accent']}, stop:1 {C['accent_glow']});
-    border-radius: 4px;
-}}
-
-QLabel {{
-    background-color: transparent;
-}}
-
-QSplitter::handle {{
-    background: {C['border']};
-    width: 1px;
-    margin: 6px 4px;
+    padding: 5px 8px;
 }}
 """
 
@@ -385,42 +256,33 @@ def resolve_parent(parent, fallback=None) -> Optional[QWidget]:
     return None
 
 
-def set_scoped_style(widget: QWidget, object_name: str, declarations: str) -> None:
-    """Style a single widget via objectName so its QToolTip stays readable on macOS."""
-    widget.setObjectName(object_name)
-    widget.setStyleSheet(f"#{object_name} {{ {declarations} }}")
+def set_prop(widget: QWidget, name: str, value: str) -> QWidget:
+    """Set a dynamic property (role, tone, state) that ANKIZIN_STYLE switches on, then restyle."""
+    widget.setProperty(name, value)
+    _repolish(widget)
+    return widget
 
 
-def is_dark_mode() -> bool:
-    """Detect whether the current Qt application palette is dark."""
-    try:
-        app = QApplication.instance()
-        if app is None:
-            return False
-        return app.palette().color(QPalette.ColorRole.Window).lightness() < 128
-    except Exception:
-        return False
+def set_role(widget: QWidget, role: str) -> QWidget:
+    """Give a widget one of the roles defined in ANKIZIN_STYLE. Returns the widget."""
+    return set_prop(widget, "role", role)
+
+
+def set_state(widget: QWidget, state: str) -> None:
+    """Switch a widget between its states (chip: active / done / idle; card: selected / idle)."""
+    set_prop(widget, "state", state)
+
+
+def _repolish(widget: QWidget) -> None:
+    style = widget.style()
+    style.unpolish(widget)
+    style.polish(widget)
+    widget.update()
 
 
 def apply_ankizin_style(widget: QWidget) -> None:
-    """Apply the Ankizin stylesheet plus concrete tooltip colors for macOS."""
-    dark = is_dark_mode()
-    tt_bg = "#252932" if dark else "#F9FAFB"
-    tt_text = "#F3F4F6" if dark else "#111827"
-    tt_border = "rgba(180, 190, 210, 0.35)" if dark else "rgba(59, 130, 214, 0.35)"
-
-    tooltip_css = f"""
-QToolTip {{
-    background-color: {tt_bg};
-    color: {tt_text};
-    border: 1px solid {tt_border};
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 12px;
-    opacity: 255;
-}}
-"""
-    widget.setStyleSheet(ANKIZIN_STYLE + tooltip_css)
+    """Apply the shared Ankizin stylesheet to a dialog or window."""
+    widget.setStyleSheet(ANKIZIN_STYLE)
 
 
 def load_ankizin_pixmap(filename: str = "ankizin.png", size: int = 40) -> QPixmap:
@@ -487,8 +349,6 @@ def make_header(
 ) -> QWidget:
     """Clean branded header bar with Ankizin mascot, title, subtitle, and bottom hairline."""
     header = QWidget()
-    header.setObjectName("ankizin_header")
-    header.setStyleSheet("#ankizin_header, #ankizin_header QWidget { background: transparent; }")
 
     outer = QVBoxLayout(header)
     outer.setContentsMargins(0, 0, 0, 0)
@@ -502,7 +362,6 @@ def make_header(
     pm = load_ankizin_pixmap("ankizin.png", icon_size)
     if not pm.isNull():
         logo = QLabel()
-        logo.setObjectName("ankizin_header_logo")
         logo.setPixmap(pm)
         logo.setFixedSize(icon_size, icon_size)
         row.addWidget(logo, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -510,22 +369,12 @@ def make_header(
     text_col = QVBoxLayout()
     text_col.setSpacing(2)
 
-    title_lbl = QLabel(title)
-    set_scoped_style(
-        title_lbl,
-        "ankizin_header_title",
-        f"font-size: 16px; font-weight: 700; color: {C['accent']}; background: transparent;",
-    )
+    title_lbl = set_role(QLabel(title), "title")
     text_col.addWidget(title_lbl)
 
     if subtitle:
-        sub_lbl = QLabel(subtitle)
+        sub_lbl = set_role(QLabel(subtitle), "muted")
         sub_lbl.setWordWrap(True)
-        set_scoped_style(
-            sub_lbl,
-            "ankizin_header_sub",
-            "font-size: 12px; color: palette(placeholderText); background: transparent;",
-        )
         text_col.addWidget(sub_lbl)
 
     row.addLayout(text_col, 1)
@@ -538,40 +387,29 @@ def make_header(
     line = QFrame()
     line.setFrameShape(QFrame.Shape.HLine)
     line.setFixedHeight(1)
-    line.setStyleSheet(f"background-color: {C['border']}; border: none;")
+    set_role(line, "hline")
     outer.addWidget(line)
 
     return header
 
 
-def make_card(object_name: str = "ankizin_card", padding: tuple[int, int, int, int] = (14, 12, 14, 12)) -> tuple[QFrame, QVBoxLayout]:
-    """Create a rounded surface card and its inner vertical layout."""
-    card = QFrame()
-    card.setObjectName(object_name)
+def make_card(padding: tuple[int, int, int, int] = (14, 12, 14, 12)) -> tuple[QFrame, QVBoxLayout]:
+    """Create a card (role "card") and its inner vertical layout."""
+    card = set_role(QFrame(), "card")
     layout = QVBoxLayout(card)
     layout.setContentsMargins(*padding)
     layout.setSpacing(8)
     return card, layout
 
 
+BADGE_TONES = ("accent", "success", "warning", "danger", "neutral")
+
+
 def make_badge(text: str, tone: str = "neutral") -> QLabel:
-    """Create a compact rounded pill badge."""
-    palette_map = {
-        "accent": (C["accent_soft"], C["accent"], C["border_accent"]),
-        "success": (C["success_soft"], C["success"], "rgba(46, 158, 91, 0.38)"),
-        "warning": (C["warning_soft"], C["warning"], "rgba(217, 119, 6, 0.38)"),
-        "danger": (C["danger_soft"], C["danger"], "rgba(214, 69, 69, 0.38)"),
-        "neutral": (C["muted_bg"], "palette(text)", C["border"]),
-    }
-    bg, fg, border = palette_map.get(tone, palette_map["neutral"])
-    lbl = QLabel(text)
+    """Create a compact badge; the tone property picks its colours."""
+    lbl = set_role(QLabel(text), "badge")
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    set_scoped_style(
-        lbl,
-        f"ankizin_badge_{tone}",
-        f"background-color: {bg}; color: {fg}; border: 1px solid {border}; "
-        "border-radius: 10px; padding: 2px 9px; font-size: 11px; font-weight: 600;",
-    )
+    set_prop(lbl, "tone", tone if tone in BADGE_TONES else "neutral")
     return lbl
 
 
@@ -583,8 +421,6 @@ def _make_wrapped_toggle(
 ) -> QWidget:
     """Pair a checkbox/radio indicator with word-wrapped clickable labels (macOS safe)."""
     row_widget = QWidget()
-    row_widget.setObjectName("ankizin_wrapped_toggle")
-    row_widget.setStyleSheet("#ankizin_wrapped_toggle, #ankizin_wrapped_toggle QLabel { background: transparent; }")
     row_widget.setCursor(Qt.CursorShape.PointingHandCursor)
 
     btn.setText("")
@@ -592,27 +428,22 @@ def _make_wrapped_toggle(
 
     row = QHBoxLayout(row_widget)
     row.setContentsMargins(0, 2, 0, 2)
-    row.setSpacing(8)
+    row.setSpacing(6)
     row.addWidget(btn, 0, Qt.AlignmentFlag.AlignTop)
 
     text_col = QVBoxLayout()
-    text_col.setContentsMargins(0, 1, 0, 0)
-    text_col.setSpacing(2)
+    text_col.setContentsMargins(8, 1, 0, 0)  # the gap to the box is part of the text column, not of the platform's indicator
+    text_col.setSpacing(3)
 
-    title_lbl = QLabel(title)
+    title_lbl = set_role(QLabel(title), "label" if bold_title else "body")
     title_lbl.setWordWrap(True)
     title_lbl.setTextFormat(Qt.TextFormat.RichText)
-    if bold_title:
-        title_lbl.setStyleSheet("font-size: 13px; font-weight: 600;")
-    else:
-        title_lbl.setStyleSheet("font-size: 13px;")
     text_col.addWidget(title_lbl)
 
     if description:
-        desc_lbl = QLabel(description)
+        desc_lbl = set_role(QLabel(description), "muted")
         desc_lbl.setWordWrap(True)
         desc_lbl.setTextFormat(Qt.TextFormat.RichText)
-        desc_lbl.setStyleSheet("font-size: 12px; color: palette(placeholderText);")
         text_col.addWidget(desc_lbl)
 
     row.addLayout(text_col, 1)
@@ -653,7 +484,7 @@ def make_wrapped_radio(
 
 
 class SegmentedControl(QWidget):
-    """macOS-style pill segmented toggle control."""
+    """A row of chips where exactly one is active."""
 
     changed = pyqtSignal(str)
 
@@ -664,22 +495,16 @@ class SegmentedControl(QWidget):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("ankizin_segmented")
         self._options = list(options)
         self._buttons: dict[str, QPushButton] = {}
         self._current: Optional[str] = None
-
-        self.setStyleSheet(
-            f"#ankizin_segmented {{ background-color: {C['muted_bg']}; "
-            f"border: 1px solid {C['border']}; border-radius: 9px; }}"
-        )
 
         row = QHBoxLayout(self)
         row.setContentsMargins(3, 3, 3, 3)
         row.setSpacing(2)
 
         for key, label, tip in self._options:
-            btn = QPushButton(escape_qt_mnemonic(label))
+            btn = set_role(QPushButton(escape_qt_mnemonic(label)), "chip")
             btn.setCheckable(True)
             btn.setAutoDefault(False)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -713,21 +538,7 @@ class SegmentedControl(QWidget):
         for key, btn in self._buttons.items():
             active = key == self._current
             btn.setChecked(active)
-            if active:
-                btn.setStyleSheet(
-                    "QPushButton { "
-                    f"background-color: {C['accent']}; color: white; border: none; "
-                    "border-radius: 6px; padding: 5px 11px; font-size: 12px; "
-                    "font-weight: 600; min-height: 16px; }"
-                )
-            else:
-                btn.setStyleSheet(
-                    "QPushButton { "
-                    "background: transparent; color: palette(text); border: none; "
-                    "border-radius: 6px; padding: 5px 11px; font-size: 12px; "
-                    "font-weight: 500; min-height: 16px; }"
-                    f"QPushButton:hover {{ background-color: {C['accent_soft']}; }}"
-                )
+            set_state(btn, "active" if active else "idle")
 
 
 class StepRail(QWidget):
