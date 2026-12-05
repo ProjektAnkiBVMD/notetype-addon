@@ -13,7 +13,7 @@ from anki.collection import Collection
 # Ensure `import ankizin...` resolves without executing Anki startup hooks.
 aqt.mw = None
 
-ROOT = str(Path(__file__).resolve().parents[2])
+ROOT = str(Path(__file__).resolve().parents[1])
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -108,12 +108,12 @@ def qapp():
 @pytest.fixture
 def mock_mw(tmp_col, monkeypatch):
     """Attach a realistic headless `mw` stub backed by a real Collection."""
-    from ankizin.constants import ADDON_DIR_NAME
-    import ankizin.onboarding.engine as engine_mod
-    import ankizin.onboarding.maintenance as maint_mod
-    import ankizin.onboarding.wizard as wizard_mod
-    import ankizin.study_hub.dialog as hub_mod
-    import ankizin.home.dashboard as home_mod
+    from src.projekt_anki_notetypes.constants import ADDON_DIR_NAME
+    import src.projekt_anki_notetypes.onboarding.engine as engine_mod
+    import src.projekt_anki_notetypes.onboarding.maintenance as maint_mod
+    import src.projekt_anki_notetypes.onboarding.wizard as wizard_mod
+    import src.projekt_anki_notetypes.study_hub.dialog as hub_mod
+    import src.projekt_anki_notetypes.home.dashboard as home_mod
 
     pm = SimpleNamespace(
         profile={},

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 from aqt.qt import QStyle, QStyleOptionViewItem, Qt
 
-from ankizin.compat import clear_style_state, qt_flag_int
+from src.projekt_anki_notetypes.compat import clear_style_state, qt_flag_int
 
-_PKG_ROOT = pathlib.Path(__file__).resolve().parents[1]
+_PKG_ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "projekt_anki_notetypes"
 
 
 def _introduced_python_files() -> list[pathlib.Path]:
@@ -88,8 +88,9 @@ def test_py39_to_313_and_qt_compat_invariants():
         )
 
         for node in ast.walk(tree):
-            # Disallow `match` statement (Python 3.10+)
-            assert not isinstance(node, ast.Match), f"Python 3.10+ match statement in {path}:{node.lineno}"
+            # Disallow `match` statement (Python 3.10+). ast.Match only exists on 3.10+,
+            # so on 3.9 the empty tuple means "nothing to reject".
+            assert not isinstance(node, getattr(ast, "Match", ())), f"Python 3.10+ match statement in {path}:{node.lineno}"
 
             # Disallow runtime `|` in isinstance / issubclass (Python 3.10+)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("isinstance", "issubclass"):

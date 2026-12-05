@@ -7,6 +7,24 @@ from anki.collection import Collection, OpChanges
 from anki.errors import AnkiError
 from anki.models import ModelManager
 
+from .constants import ADDON_DIR_NAME
+
+
+def get_addon_conf() -> dict:
+    """Add-on config, or {} when no profile is loaded (tests, early startup)."""
+    from aqt import mw  # read at call time: aqt assigns mw after import
+
+    if mw is None or getattr(mw, "addonManager", None) is None:
+        return {}
+    return mw.addonManager.getConfig(ADDON_DIR_NAME) or {}
+
+
+def write_addon_conf(conf: dict) -> None:
+    from aqt import mw
+
+    if mw is not None and getattr(mw, "addonManager", None) is not None:
+        mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
+
 
 def add_compat_aliases():
     add_compat_alias(ModelManager, "by_name", "byName")

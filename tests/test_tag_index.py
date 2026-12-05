@@ -1,7 +1,7 @@
-"""Unit tests for ankizin.study_hub.tag_index."""
+"""Unit tests for src.projekt_anki_notetypes.study_hub.tag_index."""
 from __future__ import annotations
 
-from ankizin.study_hub.tag_index import (
+from src.projekt_anki_notetypes.study_hub.tag_index import (
     build_tag_index,
     build_topic_search,
     fetch_topic_preview,

@@ -1,7 +1,7 @@
-"""Unit tests for ankizin.study_hub.smart_decks."""
+"""Unit tests for src.projekt_anki_notetypes.study_hub.smart_decks."""
 from __future__ import annotations
 
-from ankizin.study_hub.smart_decks import (
+from src.projekt_anki_notetypes.study_hub.smart_decks import (
     DailyNewLimitInfo,
     create_smart_filtered_deck,
     dissolve_smart_deck,
@@ -17,7 +17,7 @@ from ankizin.study_hub.smart_decks import (
     unsuspend_matching_cards,
     unsuspend_matching_cards_detailed,
 )
-from ankizin.study_hub.tag_index import build_topic_search
+from src.projekt_anki_notetypes.study_hub.tag_index import build_topic_search
 from .conftest import add_ankizin_note
 
 

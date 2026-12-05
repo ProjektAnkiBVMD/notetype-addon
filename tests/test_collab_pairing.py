@@ -6,8 +6,8 @@ import time
 import requests
 from aqt.qt import QScrollArea
 
-from ankizin.onboarding import engine, wizard as wizard_mod
-from ankizin.onboarding.wizard import AnkizinSetupWizard
+from src.projekt_anki_notetypes.onboarding import engine, wizard as wizard_mod
+from src.projekt_anki_notetypes.onboarding.wizard import AnkizinSetupWizard
 
 
 def _new_user_info() -> dict:

@@ -1,7 +1,7 @@
-"""Unit tests for ankizin.setup.engine."""
+"""Unit tests for src.projekt_anki_notetypes.setup.engine."""
 from __future__ import annotations
 
-from ankizin.onboarding import engine
+from src.projekt_anki_notetypes.onboarding import engine
 from .conftest import add_ankizin_note
 
 

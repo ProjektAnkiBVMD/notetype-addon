@@ -52,8 +52,7 @@ from aqt.qt import (
 )
 from aqt.utils import askUser, showInfo, tooltip
 
-from ..compat import clear_style_state, make_op_changes, qt_flag_int
-from ..constants import ADDON_DIR_NAME
+from ..compat import clear_style_state, get_addon_conf, make_op_changes, qt_flag_int, write_addon_conf
 from ..onboarding.engine import OpResult
 from ..ui import (
     COLORS,
@@ -108,17 +107,6 @@ _STEP_TITLES: list[str] = [
 
 # Step 1 tree counts always reflect Normal + High + Highest Yield (never shifting with Step 2).
 _TREE_COUNT_YIELD = "standard"
-
-
-def _get_conf() -> dict:
-    if mw is None or getattr(mw, "addonManager", None) is None:
-        return {}
-    return mw.addonManager.getConfig(ADDON_DIR_NAME) or {}
-
-
-def _save_conf(conf: dict) -> None:
-    if mw is not None and getattr(mw, "addonManager", None) is not None:
-        mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
 
 
 class _ClickableYieldCard(QFrame):
@@ -237,7 +225,7 @@ class AnkizinStudyHubDialog(QDialog):
         apply_ankizin_style(self)
         fit_dialog_to_screen(self, 860, 650, 680, 500)
 
-        conf = _get_conf()
+        conf = get_addon_conf()
         hub_conf = conf.get("study_hub") or {}
 
         self._index = AnkizinTagIndex({}, [], {})
@@ -862,7 +850,7 @@ class AnkizinStudyHubDialog(QDialog):
             self._on_initial_loaded((AnkizinTagIndex({}, [], {}), smart_decks.DailyNewLimitInfo(), []))
             return
 
-        conf = _get_conf()
+        conf = get_addon_conf()
 
         def _load_op(bg_col):
             idx = build_tag_index(bg_col)
@@ -1037,7 +1025,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._populate_topic_tree()
 
     def _current_lerntag_node(self) -> Optional[TopicNode]:
-        conf = _get_conf()
+        conf = get_addon_conf()
         lerntag_num = str((conf.get("lernplan") or {}).get("lerntag") or "").strip().zfill(3)
         if not lerntag_num or lerntag_num == "000":
             return None
@@ -1083,7 +1071,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._showing_smart_page = not self._showing_smart_page
         if self._showing_smart_page:
             self._main_stack.setCurrentIndex(3)
-            items = smart_decks.list_smart_decks(mw.col, _get_conf()) if (mw and mw.col) else self._smart_decks_cache
+            items = smart_decks.list_smart_decks(mw.col, get_addon_conf()) if (mw and mw.col) else self._smart_decks_cache
             self._smart_decks_cache = list(items)
             self._refresh_smart_decks_list(self._smart_decks_cache)
         else:
@@ -1093,13 +1081,13 @@ class AnkizinStudyHubDialog(QDialog):
         return bool(self._top100_only and self._active_category != "top100")
 
     def _save_hub_prefs(self) -> None:
-        conf = _get_conf()
+        conf = get_addon_conf()
         hub = conf.setdefault("study_hub", {})
         hub["last_category"] = self._active_category
         hub["last_yield"] = self._yield_preset
         hub["last_mode"] = self._mode
         hub["last_sort"] = self._sort_mode
-        _save_conf(conf)
+        write_addon_conf(conf)
 
     def _on_yield_toggled(self, preset: str, checked: bool) -> None:
         if not checked or self._yield_preset == preset:
@@ -1819,7 +1807,7 @@ class AnkizinStudyHubDialog(QDialog):
             self._set_busy(True)
 
             def op(col):
-                conf = _get_conf()
+                conf = get_addon_conf()
                 res = smart_decks.create_smart_filtered_deck(
                     col,
                     conf,
@@ -1835,7 +1823,7 @@ class AnkizinStudyHubDialog(QDialog):
 
             def done(out: OpResult) -> None:
                 res, conf, new_index, limit_info, smart_items = out.value
-                _save_conf(conf)
+                write_addon_conf(conf)
                 self._smart_decks_cache = list(smart_items)
                 self._set_busy(False)
                 self._update_smart_nav_count(len(self._smart_decks_cache))
@@ -1946,7 +1934,7 @@ class AnkizinStudyHubDialog(QDialog):
                 item.widget().deleteLater()
 
         if items is None:
-            items = smart_decks.list_smart_decks(mw.col, _get_conf()) if (mw and mw.col) else []
+            items = smart_decks.list_smart_decks(mw.col, get_addon_conf()) if (mw and mw.col) else []
         if not items:
             c, cl = make_card("ankizin_card_soft", padding=(18, 16, 18, 16))
             lbl = QLabel(
@@ -1998,7 +1986,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._smart_lay.addStretch()
 
     def _rebuild_one_smart_deck(self, did: int) -> None:
-        conf = _get_conf()
+        conf = get_addon_conf()
 
         def op(col):
             res = smart_decks.maintain_smart_decks(col, conf, rebuild_daily=True)
@@ -2007,7 +1995,7 @@ class AnkizinStudyHubDialog(QDialog):
 
         def done(out: OpResult) -> None:
             _, updated_conf, smart_items = out.value
-            _save_conf(updated_conf)
+            write_addon_conf(updated_conf)
             self._smart_decks_cache = list(smart_items)
             self._update_smart_nav_count(len(self._smart_decks_cache))
             self._refresh_smart_decks_list(self._smart_decks_cache)
@@ -2016,18 +2004,18 @@ class AnkizinStudyHubDialog(QDialog):
         CollectionOp(self, op).success(done).failure(self._on_op_failed).run_in_background()
 
     def _toggle_smart_lifecycle(self, did: int) -> None:
-        conf = _get_conf()
+        conf = get_addon_conf()
         meta = (conf.get("smart_decks") or {}).get(str(did))
         if not meta:
             return
         meta["lifecycle"] = "auto_clean" if meta.get("lifecycle") == "daily" else "daily"
-        _save_conf(conf)
+        write_addon_conf(conf)
         items = smart_decks.list_smart_decks(mw.col, conf) if (mw and mw.col) else []
         self._smart_decks_cache = list(items)
         self._refresh_smart_decks_list(self._smart_decks_cache)
 
     def _dissolve_smart_deck(self, did: int) -> None:
-        conf = _get_conf()
+        conf = get_addon_conf()
 
         def op(col):
             ok = smart_decks.dissolve_smart_deck(col, conf, did)
@@ -2036,7 +2024,7 @@ class AnkizinStudyHubDialog(QDialog):
 
         def done(out: OpResult) -> None:
             ok, updated_conf, smart_items = out.value
-            _save_conf(updated_conf)
+            write_addon_conf(updated_conf)
             self._smart_decks_cache = list(smart_items)
             self._update_smart_nav_count(len(self._smart_decks_cache))
             self._refresh_smart_decks_list(self._smart_decks_cache)

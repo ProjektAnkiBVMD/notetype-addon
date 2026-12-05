@@ -34,13 +34,8 @@ from .lernplan_schedule import (
     parse_date,
     parse_dates,
 )
+from ..compat import get_addon_conf
 from .utils import check_ankizin_installation, report_result
-
-
-def _get_config() -> dict:
-    """Get addon config or return empty dict if not configured."""
-    conf = mw.addonManager.getConfig(ADDON_DIR_NAME)
-    return conf if conf is not None else {}
 
 
 class LerntagDeckCreatorDialog(QDialog):
@@ -86,7 +81,7 @@ class LerntagDeckCreatorDialog(QDialog):
         self.resize(hint.width() + scrollbar_width, min(hint.height(), max_height))
 
     def _load_config(self) -> None:
-        conf = _get_config()
+        conf = get_addon_conf()
         lernplan_conf = conf.get(self._conf_key, {})
         settings = LerntagSettings.from_conf(lernplan_conf)
         self._lerntag = settings.lerntag
@@ -256,7 +251,7 @@ class LerntagDeckCreatorDialog(QDialog):
             section.pop(key, None)
 
     def save_config(self, mark_today: bool = False) -> LerntagSettings:
-        conf = _get_config()
+        conf = get_addon_conf()
         settings = self._read_settings()
         self._update_section(conf, conf.setdefault(self._conf_key, {}), settings, mark_today)
         mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
@@ -278,7 +273,7 @@ class LerntagDeckCreatorDialog(QDialog):
             return
         settings = self.save_config(mark_today=True)
         if self.mark_done_cb and self.mark_done_cb.isChecked():
-            conf = _get_config()
+            conf = get_addon_conf()
             set_past_day(conf.setdefault("lernplan", {}).setdefault("past_days", []), int(settings.lerntag), True)
             mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
         kwargs = self._rebuild_kwargs()
@@ -304,7 +299,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
     def _load_config(self) -> None:
         super()._load_config()
-        conf = _get_config()
+        conf = get_addon_conf()
         lernplan_conf = conf.get("lernplan", {})
         self._autocreate = lernplan_conf.get("autocreate", False)
         self._autocreate_due = lernplan_conf.get("autocreate_due", True)
@@ -792,7 +787,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
             "cleanup": True,
             "previous": self.autocreate_previous_button.isChecked(),
             "due": self.autocreate_due_button.isChecked(),
-            "past_days": _get_config().get("lernplan", {}).get("past_days", []),
+            "past_days": get_addon_conf().get("lernplan", {}).get("past_days", []),
         }
 
     def _info_icon_label(self, tooltip: str) -> QLabel:

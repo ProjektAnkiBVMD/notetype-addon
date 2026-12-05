@@ -3,15 +3,15 @@ from __future__ import annotations
 
 from aqt.qt import QScrollArea, QSplitter, Qt
 
-from ankizin.constants import ADDON_DIR_NAME
-from ankizin.home.dashboard import on_webview_js_message, render_home_banner_html
-from ankizin.onboarding.maintenance import MaintenanceDialog
-from ankizin.onboarding.wizard import AnkizinSetupWizard
-from ankizin.study_hub import dialog as hub_dialog_mod
-from ankizin.study_hub.dialog import AnkizinStudyHubDialog
-from ankizin.study_hub.smart_decks import DailyNewLimitInfo, create_smart_filtered_deck
-from ankizin.study_hub.tag_index import build_tag_index, build_topic_search, refresh_card_states
-from ankizin.ui.styles import ANKIZIN_STYLE
+from src.projekt_anki_notetypes.constants import ADDON_DIR_NAME
+from src.projekt_anki_notetypes.home.dashboard import on_webview_js_message, render_home_banner_html
+from src.projekt_anki_notetypes.onboarding.maintenance import MaintenanceDialog
+from src.projekt_anki_notetypes.onboarding.wizard import AnkizinSetupWizard
+from src.projekt_anki_notetypes.study_hub import dialog as hub_dialog_mod
+from src.projekt_anki_notetypes.study_hub.dialog import AnkizinStudyHubDialog
+from src.projekt_anki_notetypes.study_hub.smart_decks import DailyNewLimitInfo, create_smart_filtered_deck
+from src.projekt_anki_notetypes.study_hub.tag_index import build_tag_index, build_topic_search, refresh_card_states
+from src.projekt_anki_notetypes.ui.styles import ANKIZIN_STYLE
 from .conftest import add_ankizin_note
 
 

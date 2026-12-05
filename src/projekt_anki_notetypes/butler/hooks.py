@@ -1,4 +1,5 @@
 import datetime
+from typing import Callable
 
 from anki.errors import AnkiException
 from anki.scheduler import FilteredDeckForUpdate
@@ -303,17 +304,26 @@ def _run_smart_deck_maintenance(then):
         return res
 
     def done(res: SmartMaintenanceResult) -> None:
-        if res.changed_conf:
-            mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
-        if res.auto_cleaned:
-            tooltip(
-                "Smart-Stapel fertig gelernt & aufgeräumt: " + ", ".join(res.auto_cleaned),
-                parent=mw,
-                period=4500,
-            )
+        _apply_smart_result(res, conf)
         then()
 
     CollectionOp(mw, op).success(done).failure(_fail).run_in_background()
+
+
+def _apply_smart_result(
+    res: SmartMaintenanceResult, conf: dict, refresh_deck_browser: bool = False
+) -> None:
+    """Persist changed Smart Deck config and report decks that were auto-cleaned."""
+    if res.changed_conf:
+        mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
+    if res.auto_cleaned:
+        tooltip(
+            "Smart-Stapel fertig gelernt & aufgeräumt: " + ", ".join(res.auto_cleaned),
+            parent=mw,
+            period=4500,
+        )
+        if refresh_deck_browser and mw.state == "deckBrowser":
+            mw.deckBrowser.refresh()
 
 
 def _on_state_did_change(new_state: str, old_state: str) -> None:
@@ -331,18 +341,18 @@ def _on_state_did_change(new_state: str, old_state: str) -> None:
         return maintain_smart_decks(col, conf, rebuild_daily=False)
 
     def done(res: SmartMaintenanceResult) -> None:
-        if res.changed_conf:
-            mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
-        if res.auto_cleaned:
-            tooltip(
-                "Smart-Stapel fertig gelernt & aufgeräumt: " + ", ".join(res.auto_cleaned),
-                parent=mw,
-                period=4500,
-            )
-            if mw.state == "deckBrowser":
-                mw.deckBrowser.refresh()
+        _apply_smart_result(res, conf, refresh_deck_browser=True)
 
     CollectionOp(mw, op).success(done).run_in_background()
+
+
+def _run_chain(steps: list[Callable[[Callable[[], None]], None]], final: Callable[[], None]) -> None:
+    """Run each step(then) in order, then final(). Each step must call `then` when it is done."""
+    if not steps:
+        final()
+        return
+    first, *rest = steps
+    first(lambda: _run_chain(rest, final))
 
 
 def reload_data_hk():
@@ -351,12 +361,16 @@ def reload_data_hk():
         return
     _running = True
     mw.progress.start(label="Ankizin-Stapel werden aktualisiert...")
-    run_startup_maintenance(
-        lambda: lernplan_auto_create(
-            lambda: lernplan_due_deck_auto_create(
-                lambda: _run_smart_deck_maintenance(lambda: auto_rebuild_filtered_decks(_finish))
-            )
-        )
+    # Built here, not at import time, so the step names are looked up when the chain starts.
+    _run_chain(
+        [
+            run_startup_maintenance,
+            lernplan_auto_create,
+            lernplan_due_deck_auto_create,
+            _run_smart_deck_maintenance,
+            auto_rebuild_filtered_decks,
+        ],
+        _finish,
     )
 
 

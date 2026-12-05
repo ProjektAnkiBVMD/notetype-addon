@@ -19,8 +19,7 @@ from aqt.qt import (
 )
 from aqt.utils import askUser, showInfo, tooltip
 
-from ..compat import begin_undo_entry, finish_undo_entry, make_op_changes
-from ..constants import ADDON_DIR_NAME
+from ..compat import begin_undo_entry, finish_undo_entry, get_addon_conf, make_op_changes, write_addon_conf
 from ..ui import (
     COLORS,
     SegmentedControl,
@@ -43,24 +42,13 @@ def get_pending_reviewed_deletes() -> int:
     return _pending_reviewed_deletes
 
 
-def _get_addon_conf() -> dict:
-    if mw is None or getattr(mw, "addonManager", None) is None:
-        return {}
-    return mw.addonManager.getConfig(ADDON_DIR_NAME) or {}
-
-
-def _write_addon_conf(conf: dict) -> None:
-    if mw is not None and getattr(mw, "addonManager", None) is not None:
-        mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
-
-
 def run_startup_maintenance(then: Callable[[], None]) -> None:
     """Quietly keep AnkiCollab auto-sync active and clean up unlearned !DELETE cards."""
     global _pending_reviewed_deletes
     if mw is None or not getattr(mw, "col", None):
         return then()
 
-    conf = _get_addon_conf()
+    conf = get_addon_conf()
     if conf.get("auto_sync_ankicollab_on_startup", True):
         try:
             if engine.addon_status(engine.ANKICOLLAB_ADDON_ID) == "loaded":
@@ -306,7 +294,7 @@ class MaintenanceDialog(QDialog):
         root.addLayout(footer)
 
     def _refresh_status(self) -> None:
-        conf = _get_addon_conf()
+        conf = get_addon_conf()
         info = engine.detect_setup_state()
 
         if info["collab_status"] != "loaded":
@@ -344,13 +332,13 @@ class MaintenanceDialog(QDialog):
         self._only_ankizin_cb.setChecked(bool(conf.get("autoRebuildOnlyAnkizinDecks", False)))
 
     def _on_save_prefs(self, show_toast: bool = True) -> None:
-        conf = _get_addon_conf()
+        conf = get_addon_conf()
         conf["auto_delete_marked_cards"] = self._auto_del_combo.currentData()
         conf["auto_sync_ankicollab_on_startup"] = self._pull_startup_cb.isChecked()
         conf["show_home_quickbar"] = self._quickbar_cb.isChecked()
         conf["autoRebuildDecksOnStartup"] = self._rebuild_cb.isChecked()
         conf["autoRebuildOnlyAnkizinDecks"] = self._only_ankizin_cb.isChecked()
-        _write_addon_conf(conf)
+        write_addon_conf(conf)
 
         if engine.addon_status(engine.ANKICOLLAB_ADDON_ID) == "loaded":
             engine.collab_configure_settings(
