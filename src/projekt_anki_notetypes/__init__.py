@@ -175,6 +175,8 @@ def copy_resources_into_media_folder():
     # add resources of all notetypes to collection media folder
     media = mw.col.media
     for file in RESOURCES_PATH.iterdir():
+        if not file.is_file():  # subfolders (e.g. resources/ui) are not card media
+            continue
         # add_file would store a changed file as "name-<hash>.ext", so the templates would keep
         # using the old one: trash the outdated copy first (identical files are left untouched)
         target = Path(media.dir()) / file.name
