@@ -28,15 +28,16 @@ _CSS_TEMPLATE = """
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
 }
 .ankizin-home-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
 }
+.ankizin-home-row a, .ankizin-home-actions a { white-space: nowrap; }
 .ankizin-btn-primary {
   display: inline-block;
   box-sizing: border-box;

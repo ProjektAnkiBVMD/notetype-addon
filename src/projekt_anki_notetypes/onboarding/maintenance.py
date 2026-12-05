@@ -283,6 +283,7 @@ class MaintenanceDialog(QDialog):
 
         footer = QHBoxLayout()
         footer.setContentsMargins(18, 12, 18, 12)
+        footer.setSpacing(12)  # room between the two footer buttons
         footer.addStretch()
         self._save_btn = QPushButton("Einstellungen speichern")  # the footer's one primary action
         self._save_btn.clicked.connect(self._on_save_prefs)
