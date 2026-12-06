@@ -45,14 +45,14 @@ class ProjektAnkiIconsLayout(QHBoxLayout):
         self.addStretch()
         icon_objs = [
             # ("ankizin.png", (31, 31), "https://ankizin.de"),
-            ("ankizin_logotype.png", (186, 31), "https://ankizin.de"),
+            ("ankizin_logotype.png", (264, 44), "https://ankizin.de"),
             (
                 "instagram.png",
-                (31, 31),
+                (44, 44),
                 "https://www.instagram.com/ankizin_bvmd/",
             ),
-            ("discord.png", (31, 31), "https://discord.com/invite/5DMsDg8Rvu"),
-            ("bvmd.png", (93, 31), "https://bvmd.de"),
+            ("discord.png", (44, 44), "https://discord.com/invite/5DMsDg8Rvu"),
+            ("bvmd.png", (132, 44), "https://bvmd.de"),
         ]
         for obj in icon_objs:
             btn = icon_button(obj)

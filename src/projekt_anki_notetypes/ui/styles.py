@@ -235,7 +235,7 @@ QCalendarWidget QHeaderView::section {{
 
 QToolButton {{ background: transparent; border: none; color: palette(text); font-weight: 600; }}
 QToolButton:hover {{ color: {C['accent']}; }}
-QToolButton[role="disclosure"] {{ font-size: 15px; font-weight: 600; padding: 2px 0px; }}
+QToolButton[role="disclosure"] {{ font-size: 14px; font-weight: 600; padding: 2px 0px; }}
 
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 0; }}
