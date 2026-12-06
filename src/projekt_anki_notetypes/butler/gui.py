@@ -1,7 +1,7 @@
 from aqt.qt import *
 from aqt.utils import disable_help_button
 
-from ..ui import apply_ankizin_style
+from ..ui import apply_ankizin_style, make_footer
 
 
 class _HelperDialog(QDialog):
@@ -16,7 +16,9 @@ class _HelperDialog(QDialog):
         self.helper = helper
         self.setWindowTitle(self.title)
 
-        main_layout = QHBoxLayout(self)
+        outer = QVBoxLayout(self)
+        main_layout = QHBoxLayout()
+        outer.addLayout(main_layout, 1)  # the body takes the spare height, the footer stays at the bottom
         apply_ankizin_style(self)
         logo_label = QLabel()
         logo_label.setPixmap(
@@ -38,13 +40,11 @@ class _HelperDialog(QDialog):
         )
         self._add_checkboxes(right_layout)
 
-        buttons = QDialogButtonBox()
-        confirm_btn = buttons.addButton("Loslegen!", QDialogButtonBox.ButtonRole.AcceptRole)
+        main_layout.addLayout(right_layout)
+        confirm_btn = QPushButton("Loslegen!")
         confirm_btn.setDefault(True)
         confirm_btn.clicked.connect(self.confirm)
-        right_layout.addWidget(buttons)
-
-        main_layout.addLayout(right_layout)
+        outer.addWidget(make_footer(primary=confirm_btn))
         self.setWindowIcon(QIcon("icons:ankizin.png"))
 
     @staticmethod

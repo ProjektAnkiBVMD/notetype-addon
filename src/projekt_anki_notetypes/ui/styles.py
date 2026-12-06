@@ -402,6 +402,38 @@ def make_card(padding: tuple[int, int, int, int] = (14, 12, 14, 12)) -> tuple[QF
     return card, layout
 
 
+def make_footer(
+    *, primary: QWidget | None = None, secondary: tuple[QWidget, ...] = (), left: QWidget | None = None
+) -> QWidget:
+    """The one window footer: a hairline, then a row with `left` (a button, or a label that takes the free width),
+    the secondary buttons, and the primary action at the right. Callers set the default button themselves."""
+    footer = QWidget()
+    outer = QVBoxLayout(footer)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(0)
+    line = set_role(QFrame(), "hline")
+    line.setFrameShape(QFrame.Shape.HLine)
+    line.setFixedHeight(1)
+    outer.addWidget(line)
+    row = QHBoxLayout()
+    row.setContentsMargins(18, 12, 18, 12)
+    row.setSpacing(12)
+    if left is not None:
+        if isinstance(left, QAbstractButton):
+            set_role(left, "secondary")
+            row.addWidget(left)
+        else:
+            row.addWidget(left, 1)
+    row.addStretch()
+    for button in secondary:
+        set_role(button, "secondary")
+        row.addWidget(button)
+    if primary is not None:
+        row.addWidget(primary)
+    outer.addLayout(row)
+    return footer
+
+
 BADGE_TONES = ("accent", "success", "warning", "danger", "neutral")
 
 

@@ -36,13 +36,14 @@ from .lernplan_schedule import (
     parse_dates,
 )
 from ..compat import get_addon_conf
-from ..ui import apply_ankizin_style, set_role
+from ..ui import apply_ankizin_style, make_footer, set_role
 from .utils import check_ankizin_installation, report_result
 
 
 class LerntagDeckCreatorDialog(QDialog):
     mark_done_cb: QCheckBox | None = None  # only the manual deck creator has it
     include_unfinished_cb: QCheckBox | None = None  # only the Lernplan-Manager has it
+    _footer: QWidget | None = None  # built after the content; _fit_to_content can run before that
 
     def __init__(self, parent, conf_key: str = "man_lernplan"):
         super().__init__(parent)
@@ -69,9 +70,10 @@ class LerntagDeckCreatorDialog(QDialog):
         right_layout = QVBoxLayout()
         self._setup_explanation(right_layout)
         self._setup_main_content(right_layout)
-        self._setup_action_buttons(right_layout)
         right_layout.addStretch()  # spare height goes below the content, not between the fields
         content_layout.addLayout(right_layout)
+        self._footer = self._make_action_footer()
+        main_layout.addWidget(self._footer)
 
         self.setWindowIcon(QIcon("icons:ankizin.png"))
         self._fit_to_content()
@@ -80,9 +82,10 @@ class LerntagDeckCreatorDialog(QDialog):
         """Size the window to its content, but never taller than the screen."""
         self._content.layout().activate()
         hint = self._content.sizeHint()
+        footer_height = self._footer.sizeHint().height() if self._footer is not None else 0
         scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
         max_height = int(QGuiApplication.primaryScreen().availableGeometry().height() * 0.9)
-        self.resize(hint.width() + scrollbar_width, min(hint.height(), max_height))
+        self.resize(hint.width() + scrollbar_width, min(hint.height() + footer_height, max_height))
 
     def _load_config(self) -> None:
         conf = get_addon_conf()
@@ -225,12 +228,11 @@ class LerntagDeckCreatorDialog(QDialog):
             "Der automatische Lernplan-Manager überspringt diesen Lerntag dann.",
         )
 
-    def _setup_action_buttons(self, right_layout: QVBoxLayout) -> None:
-        box = QDialogButtonBox()
-        confirm_btn = box.addButton("Stapel erstellen!", QDialogButtonBox.ButtonRole.AcceptRole)
+    def _make_action_footer(self) -> QWidget:
+        confirm_btn = QPushButton("Stapel erstellen!")
         confirm_btn.setDefault(True)
         confirm_btn.clicked.connect(self.create_lerntag_deck_wrapper)
-        right_layout.addWidget(box)
+        return make_footer(primary=confirm_btn)
 
     def closeEvent(self, event):
         event.ignore()
@@ -746,23 +748,23 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self.settings_frame.setLayout(settings_layout)
         right_layout.addWidget(self.settings_frame)
 
-    def _setup_action_buttons(self, right_layout: QVBoxLayout) -> None:
-        box = QDialogButtonBox()
-        role = QDialogButtonBox.ButtonRole
-        self.confirm_button = box.addButton("Speichern und loslernen!", role.AcceptRole)
+    def _make_action_footer(self) -> QWidget:
+        self.confirm_button = QPushButton("Speichern und loslernen!")
         self.confirm_button.clicked.connect(self.create_lerntag_deck_wrapper)
-        self.save_button = box.addButton("Speichern", role.AcceptRole)
+        self.save_button = QPushButton("Speichern")
         self.save_button.clicked.connect(self.save_and_close)
-        self.deactivate_button = box.addButton("Lernplan-Manager deaktivieren", role.DestructiveRole)
+        self.deactivate_button = QPushButton("Lernplan-Manager deaktivieren")
         self.deactivate_button.clicked.connect(self.deactivate_lernplan_manager)
-        right_layout.addWidget(box)
+        footer = make_footer(primary=self.confirm_button, secondary=(self.save_button,), left=self.deactivate_button)
         self._sync_buttons(self._autocreate)
+        return footer
 
     def _sync_buttons(self, active: bool) -> None:
         """Show the buttons that fit the state and highlight the main one."""
         self.confirm_button.setVisible(active)
         self.deactivate_button.setVisible(active)
         self.save_button.setVisible(not active)
+        set_role(self.save_button, "secondary" if active else "")  # alone in the footer, Speichern is the primary action
         (self.confirm_button if active else self.save_button).setDefault(True)
 
     def toggle_settings(self, checked):

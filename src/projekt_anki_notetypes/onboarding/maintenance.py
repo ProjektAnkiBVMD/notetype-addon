@@ -28,6 +28,7 @@ from ..ui import (
     fit_dialog_to_screen,
     make_badge,
     make_card,
+    make_footer,
     make_header,
     make_wrapped_checkbox,
     resolve_parent,
@@ -275,23 +276,12 @@ class MaintenanceDialog(QDialog):
         body_lay.addStretch()
 
         # ── Footer ──────────────────────────────────────────────────────────
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setFixedHeight(1)
-        set_role(line, "hline")
-        root.addWidget(line)
-
-        footer = QHBoxLayout()
-        footer.setContentsMargins(18, 12, 18, 12)
-        footer.setSpacing(12)  # room between the two footer buttons
-        footer.addStretch()
-        self._save_btn = QPushButton("Einstellungen speichern")  # the footer's one primary action
+        self._save_btn = QPushButton("Einstellungen speichern")
         self._save_btn.clicked.connect(self._on_save_prefs)
-        self._close_btn = set_role(QPushButton("Fertig"), "secondary")
+        self._save_btn.setDefault(True)
+        self._close_btn = QPushButton("Fertig")
         self._close_btn.clicked.connect(self._on_save_and_close)
-        footer.addWidget(self._close_btn)  # secondary left, the primary action at the far right (as in the Lernplan-Manager)
-        footer.addWidget(self._save_btn)
-        root.addLayout(footer)
+        root.addWidget(make_footer(primary=self._save_btn, secondary=(self._close_btn,)))
 
     def _refresh_status(self) -> None:
         conf = get_addon_conf()

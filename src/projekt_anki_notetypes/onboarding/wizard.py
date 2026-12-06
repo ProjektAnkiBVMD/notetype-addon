@@ -35,6 +35,7 @@ from aqt.utils import tooltip
 from ..compat import create_backup_now
 from ..constants import ADDON_DIR_NAME
 from ..ui import (
+    make_footer,
     escape_qt_mnemonic,
     COLORS,
     SegmentedControl,
@@ -302,10 +303,10 @@ class AnkizinSetupWizard(QDialog):
         content_lay.addWidget(self._status_lbl)
         content_lay.addStretch()
 
-        self._buttons_lay = QHBoxLayout()
-        self._buttons_lay.setSpacing(10)
-        page_col.addLayout(self._buttons_lay)
         body.addLayout(page_col, 1)
+        self._footer_host = QVBoxLayout()  # the navigation footer, one per page, at the bottom of the window
+        self._footer_host.setSpacing(0)
+        outer.addLayout(self._footer_host)
 
     def _step_name(self, step: str) -> str:
         if step == "prepare" and not self.info.get("ankiweb"):
@@ -361,23 +362,22 @@ class AnkizinSetupWizard(QDialog):
         secondary: Optional[tuple[str, Callable]] = None,
         link: Optional[tuple[str, Callable]] = None,
     ) -> None:
-        self._clear_layout(self._buttons_lay)
+        self._clear_layout(self._footer_host)
+        left = None
         if link:
             text, cb = link
-            lbl = QLabel(f"<a href='#' style='color:gray;text-decoration:none;'>{text}</a>")
-            lbl.linkActivated.connect(lambda _=None, fn=cb: fn())
-            self._buttons_lay.addWidget(lbl)
-        self._buttons_lay.addStretch()
-        primary_btn = None
+            left = QLabel(f"<a href='#' style='color:gray;text-decoration:none;'>{text}</a>")
+            left.linkActivated.connect(lambda _=None, fn=cb: fn())
+        secondary_btns: tuple[QPushButton, ...] = ()
         if secondary:
             btn = QPushButton(secondary[0])
-            set_role(btn, "secondary")
             btn.clicked.connect(lambda _=False, fn=secondary[1]: fn())
-            self._buttons_lay.addWidget(btn)
+            secondary_btns = (btn,)
+        primary_btn = None
         if primary:
             primary_btn = QPushButton(primary[0])
             primary_btn.clicked.connect(lambda _=False, fn=primary[1]: fn())
-            self._buttons_lay.addWidget(primary_btn)
+        self._footer_host.addWidget(make_footer(primary=primary_btn, secondary=secondary_btns, left=left))
         disable_auto_default(self, primary_btn)
 
     def _working(self, text: str) -> None:

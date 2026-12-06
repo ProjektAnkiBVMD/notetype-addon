@@ -55,6 +55,7 @@ from aqt.utils import askUser, showInfo, tooltip
 from ..compat import clear_style_state, get_addon_conf, make_op_changes, qt_flag_int, write_addon_conf
 from ..onboarding.engine import OpResult
 from ..ui import (
+    make_footer,
     COLORS,
     apply_ankizin_style,
     disable_auto_default,
@@ -569,22 +570,14 @@ class AnkizinStudyHubDialog(QDialog):
 
         lay.addWidget(topic_card, 1)
 
-        # Sticky bottom footer bar
-        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
-        foot_row = QHBoxLayout()
-        foot_row.setSpacing(12)
         self._step1_summary_lbl = QLabel()
         self._step1_summary_lbl.setWordWrap(True)
         set_role(self._step1_summary_lbl, "body")
-        foot_row.addWidget(self._step1_summary_lbl, 1)
-
         self._to_step2_btn = QPushButton("Weiter: Wichtigkeit wählen →")
         self._to_step2_btn.setAutoDefault(False)
         self._to_step2_btn.setEnabled(False)
         self._to_step2_btn.clicked.connect(lambda: self._go_to_step(1))
-        foot_row.addWidget(self._to_step2_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        footer_lay.addLayout(foot_row)
-        lay.addWidget(footer)
+        lay.addWidget(make_footer(left=self._step1_summary_lbl, primary=self._to_step2_btn))
         return page
 
     def _build_step2_yield_page(self) -> QWidget:
@@ -659,23 +652,13 @@ class AnkizinStudyHubDialog(QDialog):
         content_lay.addStretch()
         lay.addWidget(scroll, 1)
 
-        # Sticky bottom footer bar
-        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
-        foot_row = QHBoxLayout()
-        foot_row.setSpacing(12)
         back_btn = QPushButton("← Zurück zu Schritt 1")
-        set_role(back_btn, "secondary")
         back_btn.setAutoDefault(False)
         back_btn.clicked.connect(lambda: self._go_to_step(0))
-        foot_row.addWidget(back_btn)
-        foot_row.addStretch()
-
         self._to_step3_btn = QPushButton("Weiter: Freischalten →")
         self._to_step3_btn.setAutoDefault(False)
         self._to_step3_btn.clicked.connect(lambda: self._go_to_step(2))
-        foot_row.addWidget(self._to_step3_btn)
-        footer_lay.addLayout(foot_row)
-        lay.addWidget(footer)
+        lay.addWidget(make_footer(left=back_btn, primary=self._to_step3_btn))
         return page
 
     def _build_step3_action_page(self) -> QWidget:
@@ -769,22 +752,12 @@ class AnkizinStudyHubDialog(QDialog):
         content_lay.addStretch()
         lay.addWidget(scroll, 1)
 
-        # Sticky bottom footer bar
-        footer, footer_lay = make_card(padding=(14, 10, 14, 10))
-        foot_row = QHBoxLayout()
-        foot_row.setSpacing(12)
         back_btn = QPushButton("← Zurück zu Schritt 2")
-        set_role(back_btn, "secondary")
         back_btn.setAutoDefault(False)
         back_btn.clicked.connect(lambda: self._go_to_step(1))
-        foot_row.addWidget(back_btn)
-        foot_row.addStretch()
-
         self._primary_btn = QPushButton("Karten freischalten")
         self._primary_btn.clicked.connect(self._on_primary_action)
-        foot_row.addWidget(self._primary_btn)
-        footer_lay.addLayout(foot_row)
-        lay.addWidget(footer)
+        lay.addWidget(make_footer(left=back_btn, primary=self._primary_btn))
         return page
 
     def _build_smart_decks_page(self) -> QWidget:
