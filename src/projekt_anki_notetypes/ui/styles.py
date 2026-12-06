@@ -151,8 +151,8 @@ QLineEdit, QSpinBox, QComboBox {{
 }}
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{ border-color: {C['accent']}; }}
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {C['text_disabled']}; border-color: {C['border']}; }}
-QComboBox::drop-down {{ border: none; width: 22px; }}
-QComboBox::down-arrow {{ image: url("{_glyph('chevron.svg')}"); width: 10px; height: 10px; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox::down-arrow {{ image: url("{_glyph('chevron.svg')}"); width: 12px; height: 12px; }}
 QComboBox QAbstractItemView {{
     background-color: palette(base);
     border: 1px solid {C['border']};

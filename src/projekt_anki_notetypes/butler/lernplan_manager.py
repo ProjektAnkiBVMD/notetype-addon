@@ -39,6 +39,7 @@ from ..compat import get_addon_conf
 from ..ui import (
     WindowShell,
     COLORS,
+    GAP_M,
     GAP_S,
     apply_ankizin_style,
     make_footer,
@@ -107,7 +108,7 @@ class LerntagDeckCreatorDialog(QDialog):
         self.lerntag_combo_label = QLabel(label_text)
         layout.addWidget(self.lerntag_combo_label)
         self.lerntag_combo = QComboBox()
-        self.lerntag_combo.setFont(self._fixed_font())
+        self.lerntag_combo.setFont(self._fixed_font())  # the number must stay monospace; a single font for the whole item
         for number, topic in get_lerntag_list(mw.col):
             display_text = f"{number} - {topic.replace('_', ' ')}"
             self.lerntag_combo.addItem(display_text, number)
@@ -186,11 +187,13 @@ class LerntagDeckCreatorDialog(QDialog):
         explanation_label = QLabel("Erstelle einen spezifischen Lerntag-Auswahlstapel <b>unabhängig</b> vom automatischen Lernplan-Manager.")
         explanation_label.setWordWrap(True)
         right_layout.addWidget(explanation_label)
-        right_layout.addSpacing(20)
+        right_layout.addSpacing(GAP_M)
 
     def _setup_main_content(self, right_layout: QVBoxLayout) -> None:
         self._setup_lerntag_combo(right_layout, self._lerntag)
+        right_layout.addSpacing(6)  # with the layout's own 6px on each side: the 19px gap of the automatic Lernplan-Manager
         self._setup_extra_choices(right_layout, self._top100, self._create_subchapter_decks)
+        right_layout.addSpacing(6)
         self._setup_yield_group(
             right_layout,
             self._highyield_stark,
@@ -332,7 +335,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         group_layout = QVBoxLayout(group)
         group_layout.setContentsMargins(0, 0, 0, 0)
         toggle = QToolButton()
-        toggle.setText("▸  Einzelne Zusatz- und Pausentage")  # small text chevron, not the native arrow
+        toggle.setText("▶  Einzelne Zusatz- und Pausentage")  # same height as ▼ in the UI font
         set_role(toggle, "disclosure")
         toggle.setCheckable(True)
         group_layout.addWidget(toggle)
@@ -369,7 +372,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
         def on_toggled(checked: bool) -> None:
             content.setVisible(checked)
-            toggle.setText(("▾" if checked else "▸") + "  Einzelne Zusatz- und Pausentage")
+            toggle.setText(("▼" if checked else "▶") + "  Einzelne Zusatz- und Pausentage")
             self._fit_to_content()
 
         toggle.toggled.connect(on_toggled)
@@ -685,7 +688,9 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
         settings_layout.addSpacing(10)
         self._setup_lerntag_list(settings_layout)
+        settings_layout.addSpacing(GAP_M)
         self._setup_extra_choices(settings_layout, self._top100, self._create_subchapter_decks, self._include_unfinished)
+        settings_layout.addSpacing(GAP_M)
         self._setup_yield_group(settings_layout, self._highyield_stark, self._highyield_leicht, self._normyield, self._lowyield)
 
         autocreate_group_box = QGroupBox("Vergangene Lerntage:")
