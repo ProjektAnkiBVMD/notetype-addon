@@ -62,6 +62,7 @@ class LerntagDeckCreatorDialog(QDialog):
         self._scroll_area.setWidget(self._content)
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)  # the footer's hairline sits directly under the scroll area
         main_layout.addWidget(self._scroll_area)
         apply_ankizin_style(self)
 
@@ -82,10 +83,18 @@ class LerntagDeckCreatorDialog(QDialog):
         """Size the window to its content, but never taller than the screen."""
         self._content.layout().activate()
         hint = self._content.sizeHint()
+        # wrapped labels are taller at the width they get than their sizeHint says: measure the height at that width
+        content_height = self._content.heightForWidth(hint.width())
+        if content_height < 0:
+            content_height = hint.height()
         footer_height = self._footer.sizeHint().height() if self._footer is not None else 0
         scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
-        max_height = int(QGuiApplication.primaryScreen().availableGeometry().height() * 0.9)
-        self.resize(hint.width() + scrollbar_width, min(hint.height() + footer_height, max_height))
+        # the same window rules as the Wartung window: 88% of the screen at most; when opened up, a preferred height of 620px
+        max_height = int(QGuiApplication.primaryScreen().availableGeometry().height() * 0.88)
+        wanted = content_height + footer_height
+        if self.autocreate_button.isChecked():
+            wanted = min(wanted, 620)
+        self.resize(hint.width() + scrollbar_width, min(wanted, max_height))
 
     def _load_config(self) -> None:
         conf = get_addon_conf()
