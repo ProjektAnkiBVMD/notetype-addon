@@ -145,11 +145,11 @@ def deck_browser_progress_hk(deck_browser, content) -> None:
             title += f" – {html.escape(topics[current])}"
         info = " &nbsp;·&nbsp; ".join(summary_lines(len(finished), len(order), finish, m2))
         content.stats += (
-            '<div style="margin:1.5em auto 0;max-width:42em;padding:12px 16px;border:1px solid #8884;'
+            f'<div style="margin:1.5em auto 0;max-width:42em;padding:12px 16px;border:1px solid {COLORS["border"]};'
             'border-radius:10px;text-align:left;font-size:14px;">'
             '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">'
             f"<b>📚 Lernplan</b><span>{title}</span></div>"
-            '<div style="background:rgba(128,128,128,.25);border-radius:6px;height:12px;margin:8px 0;overflow:hidden;">'
+            f'<div style="background:{COLORS["border"]};border-radius:6px;height:12px;margin:8px 0;overflow:hidden;">'
             f'<div style="width:{pct}%;background:{COLORS["danger"] if behind else _DONE};height:100%;"></div></div>'
             f'<div style="opacity:.85;">{info}</div>'
             f'<div style="margin-top:8px;">{progress_grid_html(order, finished, current, topics, set(get_kreuzen_tage(lerntage, count)))}'

@@ -1,7 +1,7 @@
 from aqt.qt import *
 from aqt.utils import disable_help_button
 
-from ..ui import apply_ankizin_style, make_footer
+from ..ui import WindowShell, apply_ankizin_style, make_footer
 
 
 class _HelperDialog(QDialog):
@@ -16,35 +16,17 @@ class _HelperDialog(QDialog):
         self.helper = helper
         self.setWindowTitle(self.title)
 
-        outer = QVBoxLayout(self)
-        main_layout = QHBoxLayout()
-        outer.addLayout(main_layout, 1)  # the body takes the spare height, the footer stays at the bottom
         apply_ankizin_style(self)
-        logo_label = QLabel()
-        logo_label.setPixmap(
-            QPixmap("icons:ankizin.png").scaled(
-                100,
-                100,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
-        main_layout.addWidget(logo_label)
-
-        right_layout = QVBoxLayout()
+        shell = WindowShell(self, self.title)
         info_label = QLabel(self.info)
         info_label.setWordWrap(True)
-        right_layout.addWidget(info_label)
-        self.delete_cb = self._checkbox(
-            right_layout, "Zum Löschen markierte Karten entfernen", helper.delete_outdated_cards
-        )
-        self._add_checkboxes(right_layout)
-
-        main_layout.addLayout(right_layout)
+        shell.layout.addWidget(info_label)
+        self.delete_cb = self._checkbox(shell.layout, "Zum Löschen markierte Karten entfernen", helper.delete_outdated_cards)
+        self._add_checkboxes(shell.layout)
         confirm_btn = QPushButton("Loslegen!")
         confirm_btn.setDefault(True)
         confirm_btn.clicked.connect(self.confirm)
-        outer.addWidget(make_footer(primary=confirm_btn))
+        shell.seal(make_footer(primary=confirm_btn))
         self.setWindowIcon(QIcon("icons:ankizin.png"))
 
     @staticmethod

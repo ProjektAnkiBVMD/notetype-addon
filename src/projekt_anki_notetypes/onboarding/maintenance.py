@@ -9,27 +9,23 @@ from aqt.operations import CollectionOp, QueryOp
 from aqt.qt import (
     QComboBox,
     QDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QScrollArea,
-    QVBoxLayout,
     QWidget,
 )
 from aqt.utils import askUser, showInfo, tooltip
 
 from ..compat import begin_undo_entry, finish_undo_entry, get_addon_conf, make_op_changes, write_addon_conf
 from ..ui import (
+    WindowShell,
     SegmentedControl,
     escape_qt_mnemonic,
     apply_ankizin_style,
     disable_auto_default,
-    fit_dialog_to_screen,
     make_badge,
     make_card,
     make_footer,
-    make_header,
     make_wrapped_checkbox,
     resolve_parent,
     set_role,
@@ -107,33 +103,17 @@ class MaintenanceDialog(QDialog):
         super().__init__(resolve_parent(parent, mw))
         self.setWindowTitle("Ankizin – Wartung & Einstellungen")
         apply_ankizin_style(self)
-        fit_dialog_to_screen(self, 740, 620, 620, 480)
         self._build_ui()
         self._refresh_status()
         disable_auto_default(self, self._close_btn)
 
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
-
-        root.addWidget(
-            make_header(
-                "Wartung & Einstellungen",
-                "Automatische Pflege für AnkiCollab, !DELETE-Karten, Datenbank und FSRS-Einstellungen",
-            )
+        self._shell = WindowShell(
+            self,
+            "Wartung & Einstellungen",
+            "Automatische Pflege für AnkiCollab, !DELETE-Karten, Datenbank und FSRS-Einstellungen",
         )
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        set_role(scroll, "plain")
-        body = QWidget()
-        body_lay = QVBoxLayout(body)
-        body_lay.setContentsMargins(18, 16, 18, 16)
-        body_lay.setSpacing(12)
-        scroll.setWidget(body)
-        root.addWidget(scroll, 1)
+        body_lay = self._shell.layout
 
         # ── Card 1: AnkiCollab Sync & Settings ──────────────────────────────
         c_collab, l_collab = make_card()
@@ -281,7 +261,8 @@ class MaintenanceDialog(QDialog):
         self._save_btn.setDefault(True)
         self._close_btn = QPushButton("Fertig")
         self._close_btn.clicked.connect(self._on_save_and_close)
-        root.addWidget(make_footer(primary=self._save_btn, secondary=(self._close_btn,)))
+        self._footer = make_footer(primary=self._save_btn, secondary=(self._close_btn,))
+        self._shell.seal(self._footer, pref_w=740)
 
     def _refresh_status(self) -> None:
         conf = get_addon_conf()

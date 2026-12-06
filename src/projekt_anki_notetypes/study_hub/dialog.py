@@ -55,8 +55,9 @@ from aqt.utils import askUser, showInfo, tooltip
 from ..compat import clear_style_state, get_addon_conf, make_op_changes, qt_flag_int, write_addon_conf
 from ..onboarding.engine import OpResult
 from ..ui import (
+    PAD_BODY,
+    WINDOW_PREF_H,
     make_footer,
-    COLORS,
     apply_ankizin_style,
     disable_auto_default,
     escape_qt_mnemonic,
@@ -68,6 +69,10 @@ from ..ui import (
     resolve_parent,
     set_role,
     set_state,
+    GAP_S,
+    GAP_M,
+    make_scroll_area,
+    tone_span,
 )
 from . import smart_decks
 from .tag_index import (
@@ -226,7 +231,7 @@ class AnkizinStudyHubDialog(QDialog):
         super().__init__(resolve_parent(parent, mw))
         self.setWindowTitle("Ankizin Lern-Zentrale")
         apply_ankizin_style(self)
-        fit_dialog_to_screen(self, 860, 650, 680, 500)
+        fit_dialog_to_screen(self, 860, WINDOW_PREF_H, 680, 500)
 
         conf = get_addon_conf()
         hub_conf = conf.get("study_hub") or {}
@@ -278,7 +283,7 @@ class AnkizinStudyHubDialog(QDialog):
         hdr_right = QWidget()
         hdr_row = QHBoxLayout(hdr_right)
         hdr_row.setContentsMargins(0, 0, 0, 0)
-        hdr_row.setSpacing(8)
+        hdr_row.setSpacing(GAP_S)
 
         self._smart_nav_btn = QPushButton("📌 Smart-Stapel")
         set_role(self._smart_nav_btn, "secondary")
@@ -317,7 +322,7 @@ class AnkizinStudyHubDialog(QDialog):
         lay.addStretch()
 
         card, card_lay = make_card(padding=(28, 24, 28, 24))
-        card_lay.setSpacing(12)
+        card_lay.setSpacing(GAP_M)
 
         self._load_title = QLabel("<b>Deine Ankizin-Themen werden geladen…</b>")
         self._load_title.setWordWrap(True)
@@ -399,14 +404,14 @@ class AnkizinStudyHubDialog(QDialog):
         """Full-width top-to-bottom 3-step explorer without any horizontal clipping."""
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(18, 12, 18, 14)
+        lay.setContentsMargins(*PAD_BODY)
         lay.setSpacing(10)
 
         # Horizontal top stepper bar
         stepper_wrap = QWidget()
         stepper_row = QHBoxLayout(stepper_wrap)
         stepper_row.setContentsMargins(0, 0, 0, 2)
-        stepper_row.setSpacing(8)
+        stepper_row.setSpacing(GAP_S)
         stepper_row.addStretch()
 
         self._step_btns: list[QPushButton] = []
@@ -434,15 +439,11 @@ class AnkizinStudyHubDialog(QDialog):
         return page
 
     def _make_vertical_scroll(self, name: str) -> tuple[QScrollArea, QVBoxLayout]:
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        set_role(scroll, "plain")
+        scroll = make_scroll_area()
         content = set_role(QWidget(), "plain")
         content_lay = QVBoxLayout(content)
         content_lay.setContentsMargins(2, 2, 4, 6)
-        content_lay.setSpacing(12)
+        content_lay.setSpacing(GAP_M)
         scroll.setWidget(content)
         return scroll, content_lay
 
@@ -470,7 +471,7 @@ class AnkizinStudyHubDialog(QDialog):
         lay.addWidget(self._straggler_banner)
 
         topic_card, card_lay = make_card(padding=(14, 12, 14, 12))
-        card_lay.setSpacing(8)
+        card_lay.setSpacing(GAP_S)
 
         # Category pills strip
         self._cat_layout = QHBoxLayout()
@@ -488,7 +489,7 @@ class AnkizinStudyHubDialog(QDialog):
         # Compact filter, sort & clear row
         filter_row = QHBoxLayout()
         filter_row.setContentsMargins(0, 0, 0, 0)
-        filter_row.setSpacing(8)
+        filter_row.setSpacing(GAP_S)
         self._top100_cb = QCheckBox("⭐ Nur TOP-100 Themen")
         self._top100_cb.setChecked(self._top100_only)
         self._top100_cb.setToolTip("Zeigt nur die 100 wichtigsten Prüfungskapitel und zählt auch nur deren Karten.")
@@ -521,7 +522,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._fallback_bar = QWidget()
         fb_row = QHBoxLayout(self._fallback_bar)
         fb_row.setContentsMargins(2, 2, 2, 2)
-        fb_row.setSpacing(8)
+        fb_row.setSpacing(GAP_S)
         self._fallback_lbl = QLabel()
         set_role(self._fallback_lbl, "muted")
         self._fallback_btn = QPushButton("In allen Bereichen suchen")
@@ -640,7 +641,7 @@ class AnkizinStudyHubDialog(QDialog):
             y_card = _ClickableYieldCard(rb)
             y_lay = QHBoxLayout(y_card)
             y_lay.setContentsMargins(16, 12, 16, 12)
-            y_lay.setSpacing(12)
+            y_lay.setSpacing(GAP_M)
             y_lay.addWidget(w_row, 1)
 
             badge = make_badge("0 Karten", "neutral")
@@ -732,7 +733,7 @@ class AnkizinStudyHubDialog(QDialog):
 
         # Quiet secondary maintenance actions
         sec_row = QHBoxLayout()
-        sec_row.setSpacing(8)
+        sec_row.setSpacing(GAP_S)
         self._suspend_btn = QPushButton("Auswahl pausieren")
         set_role(self._suspend_btn, "secondary")
         self._suspend_btn.setAutoDefault(False)
@@ -786,16 +787,12 @@ class AnkizinStudyHubDialog(QDialog):
         info_lay.addWidget(info_txt)
         lay.addWidget(info)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        set_role(scroll, "plain")
+        scroll = make_scroll_area()
         self._smart_container = QWidget()
         set_role(self._smart_container, "plain")
         self._smart_lay = QVBoxLayout(self._smart_container)
         self._smart_lay.setContentsMargins(0, 0, 4, 0)
-        self._smart_lay.setSpacing(8)
+        self._smart_lay.setSpacing(GAP_S)
         scroll.setWidget(self._smart_container)
         lay.addWidget(scroll, 1)
         return page
@@ -1515,7 +1512,7 @@ class AnkizinStudyHubDialog(QDialog):
         # Step 1 footer mirrors Step 1's Normal + High + Highest Yield counts consistently
         self._step1_summary_lbl.setText(
             f"Ausgewählt: <b>{_html.escape(topic_title)}</b> · "
-            f"<span style='color:{COLORS['success']};font-weight:600;'>{tree_st.active} aktiv</span> · "
+            f"{tone_span('success', bold=True)}{tree_st.active} aktiv</span> · "
             f"<b>{tree_st.suspended}</b> pausiert"
         )
         self._to_step2_btn.setEnabled(True)
@@ -1527,7 +1524,7 @@ class AnkizinStudyHubDialog(QDialog):
         self._sel_bar.setValue(int(st.active * 100 / max(st.total, 1)))
         self._sel_stats_lbl.setText(
             f"<b>{st.total}</b> passende Karten: "
-            f"<span style='color:{COLORS['success']};font-weight:600;'>{st.active} aktiv</span> · "
+            f"{tone_span('success', bold=True)}{st.active} aktiv</span> · "
             f"<b>{st.suspended}</b> pausiert"
         )
         self._sel_stages_lbl.setText(
@@ -1550,7 +1547,7 @@ class AnkizinStudyHubDialog(QDialog):
         y_lbl = _YIELD_LABELS.get(self._yield_preset, self._yield_preset)
         self._step3_recap_lbl.setText(
             f"<b>{_html.escape(topic_title)}</b> · {_html.escape(y_lbl)}<br>"
-            f"<span style='color:{COLORS['success']};font-weight:600;'>{st.active} aktiv</span> · "
+            f"{tone_span('success', bold=True)}{st.active} aktiv</span> · "
             f"<b>{st.suspended}</b> pausiert ({st.total} Karten insgesamt)"
         )
 

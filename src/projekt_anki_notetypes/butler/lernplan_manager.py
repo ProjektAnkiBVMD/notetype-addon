@@ -36,11 +36,19 @@ from .lernplan_schedule import (
     parse_dates,
 )
 from ..compat import get_addon_conf
-from ..ui import apply_ankizin_style, make_footer, set_role
+from ..ui import (
+    WindowShell,
+    COLORS,
+    GAP_S,
+    apply_ankizin_style,
+    make_footer,
+    set_role,
+)
 from .utils import check_ankizin_installation, report_result
 
 
 class LerntagDeckCreatorDialog(QDialog):
+    _title = "Lerntag-Auswahlstapel erstellen"
     mark_done_cb: QCheckBox | None = None  # only the manual deck creator has it
     include_unfinished_cb: QCheckBox | None = None  # only the Lernplan-Manager has it
     _footer: QWidget | None = None  # built after the content; _fit_to_content can run before that
@@ -49,52 +57,25 @@ class LerntagDeckCreatorDialog(QDialog):
         super().__init__(parent)
         disable_help_button(self)
         self._conf_key = conf_key
-        self.setWindowTitle("Lerntag-Auswahlstapel erstellen")
+        self.setWindowTitle(self._title)
 
         self._load_config()
 
-        # the dialog can be taller than the screen, so the whole content scrolls;
-        # the scroll area exists before the content is built, because building it can already call _fit_to_content
-        self._content = QWidget()
-        self._scroll_area = QScrollArea()
-        self._scroll_area.setWidgetResizable(True)
-        self._scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll_area.setWidget(self._content)
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)  # the footer's hairline sits directly under the scroll area
-        main_layout.addWidget(self._scroll_area)
         apply_ankizin_style(self)
-
-        content_layout = QHBoxLayout(self._content)
-        self._setup_logo(content_layout)
+        self._shell = WindowShell(self, self._title)  # the body scrolls; the header and footer stay
+        self._scroll_area = self._shell.scroll
+        self._content = self._shell.body
         right_layout = QVBoxLayout()
         self._setup_explanation(right_layout)
         self._setup_main_content(right_layout)
         right_layout.addStretch()  # spare height goes below the content, not between the fields
-        content_layout.addLayout(right_layout)
+        self._shell.layout.addLayout(right_layout)
         self._footer = self._make_action_footer()
-        main_layout.addWidget(self._footer)
-
+        self._shell.seal(self._footer)
         self.setWindowIcon(QIcon("icons:ankizin.png"))
-        self._fit_to_content()
 
     def _fit_to_content(self) -> None:
-        """Size the window to its content, but never taller than the screen."""
-        self._content.layout().activate()
-        hint = self._content.sizeHint()
-        # wrapped labels are taller at the width they get than their sizeHint says: measure the height at that width
-        content_height = self._content.heightForWidth(hint.width())
-        if content_height < 0:
-            content_height = hint.height()
-        footer_height = self._footer.sizeHint().height() if self._footer is not None else 0
-        scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
-        # the same window rules as the Wartung window: 88% of the screen at most; when opened up, a preferred height of 620px
-        max_height = int(QGuiApplication.primaryScreen().availableGeometry().height() * 0.88)
-        wanted = content_height + footer_height
-        if self.autocreate_button.isChecked():
-            wanted = min(wanted, 620)
-        self.resize(hint.width() + scrollbar_width, min(wanted, max_height))
+        self._shell.fit()
 
     def _load_config(self) -> None:
         conf = get_addon_conf()
@@ -108,18 +89,6 @@ class LerntagDeckCreatorDialog(QDialog):
         self._normyield = not (settings.highyield_stark or settings.lowyield)
         self._create_subchapter_decks = settings.subchapters
         self._include_unfinished = settings.include_unfinished
-
-    def _setup_logo(self, main_layout: QHBoxLayout) -> None:
-        logo_label = QLabel()
-        logo_pixmap = QPixmap("icons:ankizin.png")
-        logo_label.setPixmap(
-            logo_pixmap.scaled(
-                100, 100,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
-        main_layout.addWidget(logo_label)
 
     def _fixed_font(self) -> QFont:
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -302,6 +271,7 @@ class LerntagDeckCreatorDialog(QDialog):
         return {"prefix": "Lerntag "}
 
 class LernplanManagerDialog(LerntagDeckCreatorDialog):
+    _title = "Lernplan-Manager (automatisch)"
     _refresh_pending = False
     _tiles: ProgressTiles | None = None  # the progress group is created after the Lerntag list, which already updates it
 
@@ -331,7 +301,6 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._m2_date = parse_date(lernplan_conf.get("m2_date"))
 
     def _setup_explanation(self, right_layout: QVBoxLayout) -> None:
-        self.setWindowTitle("Lernplan-Manager (automatisch)")
         explanation_label = QLabel(
             "Lass den <b>automatischen Lernplan-Manager</b> Deine Lerntag-Auswahlstapel erstellen.<br>"
             "Du kannst wählen, ob nur TOP-100 Themen und/oder nur HIGH-YIELD Karten oder auch normale und low-yield Karten enthalten sein sollen.<br>"
@@ -426,7 +395,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         """Color every day that deviates from its weekday: green = extra Lerntag, gray = paused."""
         self._calendar.setDateTextFormat(QDate(), QTextCharFormat())  # reset all marks
         palette = self._calendar.palette()  # paused days follow the light/dark theme
-        extra = self._text_format(QColor("#43a047"), QColor("#ffffff"), "Zusätzlicher Lerntag")
+        extra = self._text_format(QColor(COLORS["success"]), QColor("#ffffff"), "Zusätzlicher Lerntag")
         paused = self._text_format(
             palette.color(QPalette.ColorRole.Mid),
             palette.color(QPalette.ColorRole.PlaceholderText),
@@ -536,7 +505,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
     def _setting_row(text: str, widget: QWidget) -> QHBoxLayout:
         """A label directly followed by its field; the gap does not depend on the other rows' label widths."""
         row = QHBoxLayout()
-        row.setSpacing(8)
+        row.setSpacing(GAP_S)
         row.addWidget(QLabel(text))
         row.addWidget(widget)
         row.addStretch()

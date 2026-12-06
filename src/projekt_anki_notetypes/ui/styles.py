@@ -18,6 +18,7 @@ from aqt.qt import (
     QDialog,
     QFrame,
     QGuiApplication,
+    QScrollArea,
     QHBoxLayout,
     QLabel,
     QPixmap,
@@ -56,6 +57,18 @@ COLORS = {
 
 C = COLORS
 
+GAP_S, GAP_M = 8, 12  # the two spacings the windows share
+WINDOW_PREF_H = 620  # every window's preferred height; beyond it the body scrolls
+PAD_BODY = (18, 16, 18, 16)  # margins around every window's body
+FONT_SMALL, FONT_BODY = 12, 13  # px: captions and body text
+
+
+def tone_span(tone: str, bold: bool = False) -> str:
+    """Opening <span> for coloured status text in rich-text labels; close it with </span>."""
+    weight = "font-weight:600;" if bold else ""
+    return f"<span style='color:{COLORS[tone]};{weight}'>"
+
+
 def _glyph(name: str) -> str:
     """Absolute path of a bundled SVG glyph, for QSS url()."""
     return (RESOURCES_DIR / "ui" / name).as_posix()
@@ -69,13 +82,13 @@ ANKIZIN_STYLE = f"""
 QLabel {{ background-color: transparent; }}
 QLabel[role="display"] {{ font-size: 19px; font-weight: 700; color: {C['accent']}; }}
 QLabel[role="title"] {{ font-size: 16px; font-weight: 700; color: {C['accent']}; }}
-QLabel[role="section"] {{ font-size: 12px; font-weight: 600; color: palette(placeholderText); }}
+QLabel[role="section"] {{ font-size: {FONT_SMALL}px; font-weight: 600; color: palette(placeholderText); }}
 QLabel[role="label"] {{ font-weight: 600; }}
-QLabel[role="body"] {{ font-size: 13px; }}
-QLabel[role="muted"] {{ font-size: 12px; color: palette(placeholderText); }}
+QLabel[role="body"] {{ font-size: {FONT_BODY}px; }}
+QLabel[role="muted"] {{ font-size: {FONT_SMALL}px; color: palette(placeholderText); }}
 QLabel[role="notice"] {{ padding: 10px 12px; border-radius: 8px; background-color: {C['warning_soft']}; }}
-QLabel[role="info"] {{ background-color: {C['accent_soft']}; color: {C['accent']}; border-radius: 9px; font-size: 12px; font-weight: 700; }}
-QLabel[role="badge"] {{ padding: 2px 8px; border-radius: 9px; font-size: 12px; font-weight: 600; }}
+QLabel[role="info"] {{ background-color: {C['accent_soft']}; color: {C['accent']}; border-radius: 9px; font-size: {FONT_SMALL}px; font-weight: 700; }}
+QLabel[role="badge"] {{ padding: 2px 8px; border-radius: 9px; font-size: {FONT_SMALL}px; font-weight: 600; }}
 QLabel[role="badge"][tone="accent"] {{ background-color: {C['accent_soft']}; color: {C['accent']}; }}
 QLabel[role="badge"][tone="success"] {{ background-color: {C['success_soft']}; color: {C['success']}; }}
 QLabel[role="badge"][tone="warning"] {{ background-color: {C['warning_soft']}; color: {C['warning']}; }}
@@ -94,9 +107,9 @@ QPushButton {{
 }}
 QPushButton:hover {{ background-color: {C['accent_dim']}; }}
 QPushButton:disabled {{ background-color: {C['muted_bg']}; color: {C['text_disabled']}; }}
-QPushButton[role="secondary"] {{ background-color: transparent; color: palette(text); border: 1px solid {C['control_border']}; }}
-QPushButton[role="secondary"]:hover {{ background-color: {C['accent_soft']}; border-color: {C['accent']}; color: {C['accent']}; }}
-QPushButton[role="secondary"]:disabled {{ border-color: {C['border']}; color: {C['text_disabled']}; }}
+QPushButton[role="secondary"] {{ background-color: palette(button); color: palette(button-text); border: 1px solid {C['control_border']}; }}
+QPushButton[role="secondary"]:hover {{ background-color: rgba(128, 128, 128, 0.25); }}
+QPushButton[role="secondary"]:disabled {{ background-color: {C['muted_bg']}; border-color: {C['border']}; color: {C['text_disabled']}; }}
 QPushButton[role="danger"] {{ background-color: transparent; color: {C['danger']}; border: 1px solid {C['danger']}; }}
 QPushButton[role="danger"]:hover {{ background-color: {C['danger_soft']}; }}
 
@@ -107,7 +120,7 @@ QPushButton[role="chip"] {{
     border: 1px solid {C['border']};
     border-radius: 12px;
     padding: 4px 12px;
-    font-size: 12px;
+    font-size: {FONT_SMALL}px;
     font-weight: 500;
 }}
 QPushButton[role="chip"]:hover {{ background-color: {C['accent_soft']}; border-color: {C['accent']}; }}
@@ -180,7 +193,7 @@ QGroupBox::title {{
     padding: 0 6px;
     background-color: palette(window);
     color: palette(placeholderText);
-    font-size: 12px;
+    font-size: {FONT_SMALL}px;
     font-weight: 600;
 }}
 
@@ -215,7 +228,7 @@ QCalendarWidget QHeaderView::section {{
     background-color: transparent;
     color: palette(placeholderText);
     border: none;
-    font-size: 12px;
+    font-size: {FONT_SMALL}px;
     font-weight: 600;
     padding: 4px;
 }}
@@ -254,6 +267,15 @@ def resolve_parent(parent, fallback=None) -> Optional[QWidget]:
     if isinstance(fallback, QWidget):
         return fallback
     return None
+
+
+def make_scroll_area() -> QScrollArea:
+    """The scrolling body every window uses: resizes with its content, never scrolls sideways, no frame."""
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    return set_role(scroll, "plain")
 
 
 def set_prop(widget: QWidget, name: str, value: str) -> QWidget:
@@ -304,6 +326,64 @@ def load_ankizin_pixmap(filename: str = "ankizin.png", size: int = 40) -> QPixma
     )
     scaled.setDevicePixelRatio(dpr)
     return scaled
+
+
+def fit_window_to_content(
+    dialog: QWidget,
+    scroll: QScrollArea,
+    content: QWidget,
+    chrome: tuple[QWidget | None, ...] = (),
+    pref_w: int | None = None,
+    pref_h: int = 620,
+) -> None:
+    """Size a window to its content: no scrolling while the content is small. `chrome` are the fixed parts
+    (header, footer) around the scrolling body. Beyond pref_h (or 88% of the screen) the body scrolls.
+    Width is the content's, or pref_w when given (never below the content's)."""
+    content.layout().activate()
+    hint = content.sizeHint()
+    body_w = hint.width() + scroll.verticalScrollBar().sizeHint().width()
+    body_h = content.heightForWidth(hint.width())  # wrapped labels are taller at the width they get
+    if body_h < 0:
+        body_h = hint.height()
+    chrome_h = sum(part.sizeHint().height() for part in chrome if part is not None)
+    avail = (dialog.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+    max_w, max_h = int(avail.width() * 0.88), int(avail.height() * 0.88)
+    width = body_w if pref_w is None else min(max(pref_w, body_w), max_w)
+    dialog.setMinimumSize(min(480, max_w), min(320, max_h))
+    dialog.resize(min(width, max_w), min(body_h + chrome_h, pref_h, max_h))
+
+
+class WindowShell:
+    """The one window layout: header with the Ankizin icon, a scrolling body, and a footer.
+    Build the body into `layout`, then `seal()` with the footer: that adds it and sizes the window."""
+
+    def __init__(self, dialog: QDialog, title: str, subtitle: str = "") -> None:
+        self.dialog = dialog
+        self._pref_w: int | None = None
+        self.root = QVBoxLayout(dialog)
+        self.root.setContentsMargins(0, 0, 0, 0)
+        self.root.setSpacing(0)
+        self.header = make_header(title, subtitle)
+        self.root.addWidget(self.header)
+        self.scroll = make_scroll_area()
+        self.body = QWidget()
+        self.layout = QVBoxLayout(self.body)
+        self.layout.setContentsMargins(*PAD_BODY)
+        self.layout.setSpacing(GAP_M)
+        self.scroll.setWidget(self.body)
+        self.root.addWidget(self.scroll, 1)
+        self.footer: QWidget | None = None
+
+    def seal(self, footer: QWidget, pref_w: int | None = None) -> None:
+        self.footer = footer
+        self.root.addWidget(footer)
+        self._pref_w = pref_w
+        self.fit()
+
+    def fit(self) -> None:
+        fit_window_to_content(
+            self.dialog, self.scroll, self.body, (self.header, self.footer), pref_w=self._pref_w, pref_h=WINDOW_PREF_H
+        )
 
 
 def fit_dialog_to_screen(
@@ -416,7 +496,7 @@ def make_footer(
     line.setFixedHeight(1)
     outer.addWidget(line)
     row = QHBoxLayout()
-    row.setContentsMargins(18, 12, 18, 12)
+    row.setContentsMargins(18, 16, 18, 16)  # equal space above and below the buttons
     row.setSpacing(12)
     if left is not None:
         if isinstance(left, QAbstractButton):
@@ -616,7 +696,7 @@ class StepRail(QWidget):
             safe_title = html.escape(title)
             if key == current:
                 lbl.setText(
-                    f"<div style='padding:5px 8px;border-radius:7px;font-size:12px;"
+                    f"<div style='padding:5px 8px;border-radius:7px;font-size:{FONT_SMALL}px;"
                     f"background:{C['accent_soft']};color:{C['accent']};font-weight:700;'>"
                     f"{idx}. {safe_title}</div>"
                 )
@@ -625,20 +705,20 @@ class StepRail(QWidget):
                 mark = "–" if key in skipped_steps else "✓"
                 color = "gray" if key in skipped_steps else C["success"]
                 lbl.setText(
-                    f"<div style='padding:4px 8px;font-size:12px;'>"
+                    f"<div style='padding:4px 8px;font-size:{FONT_SMALL}px;'>"
                     f"<span style='color:{color};font-weight:700;'>{mark}</span>&nbsp; "
                     f"<a href='#' style='color:{C['accent']};text-decoration:none;'>{safe_title}</a></div>"
                 )
             elif key in skipped_steps:
                 lbl.setText(
-                    f"<div style='padding:4px 8px;font-size:12px;color:gray;'>–&nbsp; {safe_title} (übersprungen)</div>"
+                    f"<div style='padding:4px 8px;font-size:{FONT_SMALL}px;opacity:0.7;'>–&nbsp; {safe_title} (übersprungen)</div>"
                 )
             elif key in done_steps:
                 lbl.setText(
-                    f"<div style='padding:4px 8px;font-size:12px;'>"
+                    f"<div style='padding:4px 8px;font-size:{FONT_SMALL}px;'>"
                     f"<span style='color:{C['success']};font-weight:700;'>✓</span>&nbsp; {safe_title}</div>"
                 )
             else:
                 lbl.setText(
-                    f"<div style='padding:4px 8px;font-size:12px;color:gray;'>{idx}. {safe_title}</div>"
+                    f"<div style='padding:4px 8px;font-size:{FONT_SMALL}px;opacity:0.7;'>{idx}. {safe_title}</div>"
                 )

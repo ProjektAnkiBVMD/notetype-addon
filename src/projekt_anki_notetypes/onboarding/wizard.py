@@ -35,9 +35,11 @@ from aqt.utils import tooltip
 from ..compat import create_backup_now
 from ..constants import ADDON_DIR_NAME
 from ..ui import (
+    PAD_BODY,
+    WINDOW_PREF_H,
+    WindowShell,
     make_footer,
     escape_qt_mnemonic,
-    COLORS,
     SegmentedControl,
     StepRail,
     apply_ankizin_style,
@@ -48,6 +50,9 @@ from ..ui import (
     make_wrapped_checkbox,
     resolve_parent,
     set_role,
+    GAP_S,
+    GAP_M,
+    tone_span,
 )
 from . import engine
 
@@ -175,7 +180,7 @@ def build_plan(info: dict) -> list[str]:
 
 def _bullets(lines: list[str]) -> str:
     items = "".join(f"<li style='margin-bottom:5px;'>{line}</li>" for line in lines)
-    return f"<ul style='margin-left:-18px;'>{items}</ul>"
+    return f"<ul>{items}</ul>"
 
 
 class AnkizinSetupWizard(QDialog):
@@ -193,7 +198,7 @@ class AnkizinSetupWizard(QDialog):
         super().__init__(resolve_parent(parent, mw))
         self.setWindowTitle("Ankizin Einrichtungs-Assistent")
         apply_ankizin_style(self)
-        fit_dialog_to_screen(self, 920, 660, 740, 520)
+        fit_dialog_to_screen(self, 920, WINDOW_PREF_H, 740, 520)
 
         self.resumed = resumed
         self.info = info_override if info_override is not None else engine.detect_setup_state()
@@ -248,8 +253,8 @@ class AnkizinSetupWizard(QDialog):
         )
 
         body = QHBoxLayout()
-        body.setContentsMargins(14, 10, 14, 10)
-        body.setSpacing(12)
+        body.setContentsMargins(*PAD_BODY)
+        body.setSpacing(GAP_M)
         outer.addLayout(body, 1)
 
         rail_steps = [(s, self._step_name(s)) for s in self.plan]
@@ -280,7 +285,7 @@ class AnkizinSetupWizard(QDialog):
         content = set_role(QWidget(), "plain")
         content_lay = QVBoxLayout(content)
         content_lay.setContentsMargins(0, 0, 6, 0)
-        content_lay.setSpacing(8)
+        content_lay.setSpacing(GAP_S)
         scroll.setWidget(content)
         page_col.addWidget(scroll, 1)
 
@@ -293,7 +298,7 @@ class AnkizinSetupWizard(QDialog):
         content_lay.addWidget(self._body_lbl)
 
         self._extra_lay = QVBoxLayout()
-        self._extra_lay.setSpacing(8)
+        self._extra_lay.setSpacing(GAP_S)
         content_lay.addLayout(self._extra_lay)
 
         self._status_lbl = QLabel()
@@ -366,7 +371,7 @@ class AnkizinSetupWizard(QDialog):
         left = None
         if link:
             text, cb = link
-            left = QLabel(f"<a href='#' style='color:gray;text-decoration:none;'>{text}</a>")
+            left = QLabel(f"<a href='#' style='opacity:0.7;text-decoration:none;'>{text}</a>")
             left.linkActivated.connect(lambda _=None, fn=cb: fn())
         secondary_btns: tuple[QPushButton, ...] = ()
         if secondary:
@@ -382,13 +387,13 @@ class AnkizinSetupWizard(QDialog):
 
     def _working(self, text: str) -> None:
         self.busy = True
-        self._status_lbl.setText(f"<span style='color:{COLORS['accent']};font-weight:600;'>⏳ {text}</span>")
+        self._status_lbl.setText(f"{tone_span('accent', bold=True)}⏳ {text}</span>")
         self._set_buttons()
         QApplication.processEvents()
 
     def _error(self, text: str, retry: Optional[Callable] = None, link: Optional[tuple[str, Callable]] = None) -> None:
         self.busy = False
-        self._status_lbl.setText(f"<span style='color:{COLORS['danger']};'>{text}</span>")
+        self._status_lbl.setText(f"{tone_span('danger')}{text}</span>")
         self._set_buttons(
             primary=("Erneut versuchen", retry) if retry else None,
             secondary=("Schließen", self.close),
@@ -479,7 +484,7 @@ class AnkizinSetupWizard(QDialog):
                 "dieser Assistent übernimmt die komplette Einrichtung für dich.</p>"
                 "<p>In wenigen Minuten erledigen wir gemeinsam:</p>"
                 + _bullets(upcoming)
-                + "<p style='color:gray;'>Tipp: Bleibe während des Downloads mit stabilem WLAN verbunden.</p>"
+                + "<p style='opacity:0.7;'>Tipp: Bleibe während des Downloads mit stabilem WLAN verbunden.</p>"
             )
 
         self._page(
@@ -607,7 +612,7 @@ class AnkizinSetupWizard(QDialog):
     def _sign_up(self) -> None:
         webbrowser.open(engine.collab_signup_url())
         self._status_lbl.setText(
-            f"<span style='color:{COLORS['accent']};'>Konto im Browser erstellt? "
+            f"{tone_span('accent')}Konto im Browser erstellt? "
             "Dann klicke unten rechts auf <b>Jetzt mit Anki verbinden</b>.</span>"
         )
 
@@ -625,7 +630,7 @@ class AnkizinSetupWizard(QDialog):
         attempt_id = self._pair_attempt_id
         self._pair_then = then
         self._status_lbl.setText(
-            f"<span style='color:{COLORS['accent']};font-weight:600;'>"
+            f"{tone_span('accent', bold=True)}"
             "⏳ Verbindungscode wird bei AnkiCollab angefordert…</span>"
         )
         parent = mw if isinstance(mw, QObject) else None
@@ -641,7 +646,7 @@ class AnkizinSetupWizard(QDialog):
         if not isinstance(payload, dict) or not payload.get("ok"):
             err = html.escape(str((payload or {}).get("error") or "Verbindungscode konnte nicht angefordert werden."))
             self._status_lbl.setText(
-                f"<span style='color:{COLORS['danger']};'>{err} "
+                f"{tone_span('danger')}{err} "
                 "Klicke einfach erneut auf <b>Jetzt mit Anki verbinden</b> oder nutze unten das klassische Passwort-Fenster.</span>"
             )
             return
@@ -666,7 +671,7 @@ class AnkizinSetupWizard(QDialog):
         safe_code = html.escape(code)
         safe_url = html.escape(url, quote=True)
         self._status_lbl.setText(
-            f"<span style='color:{COLORS['accent']};'><b>Browser geöffnet — Code:</b> "
+            f"{tone_span('accent')}<b>Browser geöffnet — Code:</b> "
             f"<code>{safe_code}</code><br>"
             "Bestätige die Anmeldung kurz in deinem Browser, danach geht es hier <b>automatisch</b> weiter. "
             f"<a href='{safe_url}'>Link erneut öffnen ↗</a></span>"
@@ -709,7 +714,7 @@ class AnkizinSetupWizard(QDialog):
             else:
                 self._stop_pairing()
                 self._status_lbl.setText(
-                    f"<span style='color:{COLORS['danger']};'>AnkiCollab-Anmeldedaten konnten nicht gespeichert werden. "
+                    f"{tone_span('danger')}AnkiCollab-Anmeldedaten konnten nicht gespeichert werden. "
                     "Bitte versuche es erneut oder nutze das klassische Passwort-Fenster.</span>"
                 )
             return
@@ -717,7 +722,7 @@ class AnkizinSetupWizard(QDialog):
         if outcome == "rejected":
             self._stop_pairing()
             self._status_lbl.setText(
-                f"<span style='color:{COLORS['warning']};'>Die Anmeldung wurde im Browser abgelehnt. "
+                f"{tone_span('warning')}Die Anmeldung wurde im Browser abgelehnt. "
                 "Klicke einfach erneut auf <b>Jetzt mit Anki verbinden</b>.</span>"
             )
             return
@@ -730,7 +735,7 @@ class AnkizinSetupWizard(QDialog):
         if self._pair_closing:
             return
         self._status_lbl.setText(
-            f"<span style='color:{COLORS['warning']};'>Der Verbindungscode ist abgelaufen. "
+            f"{tone_span('warning')}Der Verbindungscode ist abgelaufen. "
             "Klicke einfach erneut auf <b>Jetzt mit Anki verbinden</b> für einen neuen Code.</span>"
         )
 
@@ -749,7 +754,7 @@ class AnkizinSetupWizard(QDialog):
                 engine.collab_open_login(self)
             except Exception as e:
                 self._status_lbl.setText(
-                    f"<span style='color:{COLORS['danger']};'>Anmeldefenster konnte nicht geöffnet werden ({e}). "
+                    f"{tone_span('danger')}Anmeldefenster konnte nicht geöffnet werden ({e}). "
                     "Öffne oben im Menü <b>AnkiCollab → Login</b> und klicke danach hier erneut auf <b>Jetzt mit Anki verbinden</b>.</span>"
                 )
                 return
@@ -758,7 +763,7 @@ class AnkizinSetupWizard(QDialog):
             (then or self.next)()
         else:
             self._status_lbl.setText(
-                f"<span style='color:{COLORS['warning']};'>Du bist noch nicht angemeldet. Bitte bestätige die Anmeldung "
+                f"{tone_span('warning')}Du bist noch nicht angemeldet. Bitte bestätige die Anmeldung "
                 "im Browser und klicke dann erneut auf <b>Jetzt mit Anki verbinden</b>.</span>"
             )
 
@@ -1055,7 +1060,7 @@ class AnkizinSetupWizard(QDialog):
         l2.addWidget(fsrs_row)
 
         pace_hdr_row = QHBoxLayout()
-        pace_hdr_row.setSpacing(8)
+        pace_hdr_row.setSpacing(GAP_S)
         pace_title_lbl = QLabel("<b>Tägliches Ziel (neue Karten):</b>")
         pace_title_lbl.setWordWrap(True)
         self._pace_hint = QLabel("Empfohlen · ≈ 320–400 Wdh./Tag")
@@ -1211,14 +1216,14 @@ class AnkizinSetupWizard(QDialog):
             summary_html = "<p><b>Dein Ankizin-Deck ist bereits komplett über AnkiCollab eingerichtet!</b></p>"
         else:
             summary_html = "".join(
-                f"<div style='margin-bottom:5px;'><span style='color:{COLORS['success']};font-weight:700;'>✓</span>"
+                f"<div style='margin-bottom:5px;'>{tone_span('success', bold=True)}✓</span>"
                 f"&nbsp; {line}</div>"
                 for line in self.summary
             )
 
         if self.ankihub_still_on_server:
             summary_html += (
-                "<p style='color:gray;'>Hinweis: Melde dich bei Gelegenheit auf "
+                "<p style='opacity:0.7;'>Hinweis: Melde dich bei Gelegenheit auf "
                 "<a href='https://app.ankihub.net'>app.ankihub.net</a> vom Ankizin-Deck ab, "
                 "damit es dort nicht weiter als abonniert steht.</p>"
             )
@@ -1355,43 +1360,28 @@ def _ask_onboarding_dialog(title: str, body_html: str, go_label: str, allow_neve
     dlg = QDialog(mw)
     dlg.setWindowTitle("Ankizin")
     apply_ankizin_style(dlg)
-    dlg.setMinimumWidth(480)
     choice = {"val": "later"}
-
-    lay = QVBoxLayout(dlg)
-    lay.setContentsMargins(0, 0, 0, 14)
-    lay.addWidget(make_header("Ankizin", "Medizin gemeinsam lernen"))
-
-    inner = QVBoxLayout()
-    inner.setContentsMargins(20, 14, 20, 4)
-    inner.setSpacing(10)
+    shell = WindowShell(dlg, "Ankizin", "Medizin gemeinsam lernen")
 
     h = QLabel(title)
     h.setWordWrap(True)
     set_role(h, "title")
-    inner.addWidget(h)
+    shell.layout.addWidget(h)
 
     b = QLabel(body_html)
     b.setWordWrap(True)
     b.setTextFormat(Qt.TextFormat.RichText)
-    inner.addWidget(b)
+    shell.layout.addWidget(b)
 
-    row = QHBoxLayout()
+    never_lbl = None
     if allow_never:
-        never_lbl = QLabel("<a href='#' style='color:gray;text-decoration:none;'>Nicht mehr fragen</a>")
+        never_lbl = QLabel("<a href='#' style='opacity:0.7;text-decoration:none;'>Nicht mehr fragen</a>")
         never_lbl.linkActivated.connect(lambda _=None: (choice.update(val="never"), dlg.reject()))
-        row.addWidget(never_lbl)
-    row.addStretch()
     later_btn = QPushButton("Später")
-    set_role(later_btn, "secondary")
     later_btn.clicked.connect(dlg.reject)
     go_btn = QPushButton(go_label)
     go_btn.clicked.connect(lambda: (choice.update(val="go"), dlg.accept()))
-    row.addWidget(later_btn)
-    row.addWidget(go_btn)
-    inner.addSpacing(4)
-    inner.addLayout(row)
-    lay.addLayout(inner)
+    shell.seal(make_footer(primary=go_btn, secondary=(later_btn,), left=never_lbl), pref_w=480)
 
     disable_auto_default(dlg, go_btn)
     dlg.exec()

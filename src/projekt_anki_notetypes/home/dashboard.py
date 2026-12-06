@@ -8,7 +8,7 @@ from aqt import mw
 
 from ..constants import ADDON_DIR_NAME
 from ..onboarding import engine
-from ..ui import COLORS
+from ..ui import COLORS, FONT_SMALL
 from ..onboarding.maintenance import get_pending_reviewed_deletes
 
 _CSS_TEMPLATE = """
@@ -18,8 +18,8 @@ _CSS_TEMPLATE = """
   max-width: 42em;
   padding: 12px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(59, 130, 214, 0.34);
-  background: rgba(59, 130, 214, 0.08);
+  border: 1px solid __BORDER_ACCENT__;
+  background: __ACCENT_SOFT__;
   text-align: left;
   font-size: 13px;
   box-sizing: border-box;
@@ -64,30 +64,30 @@ _CSS_TEMPLATE = """
   font-size: 13px;
   line-height: 1.2;
 }
-.ankizin-btn-secondary:hover { background: rgba(59, 130, 214, 0.12); }
+.ankizin-btn-secondary:hover { background: __ACCENT_SOFT__; }
 .ankizin-pill-ok {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(46, 158, 91, 0.16);
+  background: __SUCCESS_SOFT__;
   color: __SUCCESS__ !important;
   font-weight: 600;
-  font-size: 12px;
+  font-size: __FONT_SMALL__px;
   text-decoration: none;
 }
 .ankizin-pill-warn {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(217, 119, 6, 0.18);
+  background: __WARNING_SOFT__;
   color: __WARNING__ !important;
   font-weight: 600;
-  font-size: 12px;
+  font-size: __FONT_SMALL__px;
   text-decoration: none;
 }
 .ankizin-link-muted {
   color: gray !important;
-  font-size: 12px;
+  font-size: __FONT_SMALL__px;
   text-decoration: none;
 }
 </style>
@@ -98,6 +98,11 @@ _CSS = (
     .replace("__SUCCESS__", COLORS["success"])
     .replace("__WARNING__", COLORS["warning"])
     .replace("__CONTROL_BORDER__", COLORS["control_border"])
+    .replace("__BORDER_ACCENT__", COLORS["border_accent"])
+    .replace("__ACCENT_SOFT__", COLORS["accent_soft"])
+    .replace("__SUCCESS_SOFT__", COLORS["success_soft"])
+    .replace("__WARNING_SOFT__", COLORS["warning_soft"])
+    .replace("__FONT_SMALL__", str(FONT_SMALL))
 )
 
 
