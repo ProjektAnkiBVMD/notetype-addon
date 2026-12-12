@@ -19,6 +19,7 @@ from ..notetype_setting_definitions import (
     general_settings_defaults_dict,
     setting_configs,
 )
+from ..ui import apply_ankizin_style
 from ..utils import update_notetype_to_newest_version
 from .projekt_anki_widgets import ProjektAnkiIconsLayout, GithubLinkLayout
 from .extra_notetype_versions import handle_extra_notetype_versions
@@ -146,6 +147,7 @@ class NotetypesConfigWindow:
     def _setup_window_settings(self, window: ConfigWindow):
         self.__class__.window = window
         window.setWindowTitle("Ankizin Notiztypen-Konfigurator")
+        apply_ankizin_style(window)
         window.setMinimumHeight(500)
         window.setMinimumWidth(500)
 

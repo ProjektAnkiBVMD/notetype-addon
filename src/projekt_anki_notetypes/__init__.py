@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from concurrent.futures import Future
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Sequence
+from typing import TYPE_CHECKING, List, Optional, Sequence
 
 if TYPE_CHECKING:
     from anki.notes import Note, NoteId
@@ -62,6 +62,10 @@ def setup():
 
 def on_profile_did_open():
     copy_resources_into_media_folder()
+    from .onboarding.engine import detect_setup_state, get_setup_state
+
+    if get_setup_state().get("resume") or detect_setup_state()["scenario"] != "ready":
+        return
     maybe_show_notetypes_update_notice()
     maybe_show_deck_update_notice()
 
@@ -120,7 +124,7 @@ def maybe_show_notetypes_update_notice():
         pass
 
 
-def _major_minor(version: str | None) -> str | None:
+def _major_minor(version: Optional[str]) -> Optional[str]:
     """'6.3.2' -> '6.3', so that fix releases (6.3.1, 6.3.2, ...) don't count as a new version."""
     return ".".join(version.split(".")[:2]) if version else None
 
@@ -171,6 +175,8 @@ def copy_resources_into_media_folder():
     # add resources of all notetypes to collection media folder
     media = mw.col.media
     for file in RESOURCES_PATH.iterdir():
+        if not file.is_file():  # subfolders (e.g. resources/ui) are not card media
+            continue
         # add_file would store a changed file as "name-<hash>.ext", so the templates would keep
         # using the old one: trash the outdated copy first (identical files are left untouched)
         target = Path(media.dir()) / file.name
