@@ -135,7 +135,7 @@ def setup_rebuild_settings_toggle():
                 layout.insertWidget(target_index + offset, checkbox)
 
         except Exception as e:
-            print(f"Ankizin Settings Hook error': {e}")
+            print(f"Ankizin Settings Hook error: {e}")
 
     aqt.forms.preferences.Ui_Preferences.setupUi = preferences_ui_with_ankizin
 

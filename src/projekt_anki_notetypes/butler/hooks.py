@@ -202,7 +202,10 @@ def rebuild_filtered_decks(col, enabled: bool, only_ankizin: bool) -> DeckResult
                     col.sched.rebuild_filtered_deck(deck.id)
                 else:
                     search.search = f"({search.search}) (is:new or is:due)"
-                    fdeck.allow_empty = True  # get_or_create_filtered_deck always returns False here
+                    # get_or_create_filtered_deck always returns False here. The field only exists
+                    # in Anki >= 24.11; assigning it on older protobufs raises AttributeError.
+                    if hasattr(fdeck, "allow_empty"):
+                        fdeck.allow_empty = True
                     col.sched.add_or_update_filtered_deck(fdeck)
         except AnkiException as e:  # one broken search must not stop the other decks
             result.failed.append((deck.name, str(e)))

@@ -191,10 +191,10 @@ class LerntagDeckCreatorDialog(QDialog):
         box_layout.setContentsMargins(5, 5, 5, 5)
         self.yield_button_group = QButtonGroup(self)
         for attr, text, checked in (
-            ("highyield_stark_button", "nur HIGH-YIELD stark gelb",                      highyield_stark and not highyield_leicht),
-            ("highyield_all_button",   "alle HIGH-YIELD Karten (stark + leicht gelb)",   highyield_stark and highyield_leicht),
-            ("standard_button",        "STANDARD Karten (high-yield und normal)",        normyield),
-            ("lowyield_button",        "ALLE Karten (high-yield, normal UND low-yield)", lowyield),
+            ("highyield_stark_button", "nur HIGH-YIELD stark gelb",                                       highyield_stark and not highyield_leicht),
+            ("highyield_all_button",   "alle HIGH-YIELD Karten (stark + leicht gelb, inkl. stark gelb)",  highyield_stark and highyield_leicht),
+            ("standard_button",        "STANDARD Karten (inkl. alle HIGH-YIELD Karten, plus normal)",     normyield),
+            ("lowyield_button",        "ALLE Karten (inkl. STANDARD, plus low-yield)",                    lowyield),
         ):
             button = QRadioButton(text)
             setattr(self, attr, button)

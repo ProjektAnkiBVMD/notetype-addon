@@ -26,7 +26,8 @@ class TestUndoMergeWithManyDecks(unittest.TestCase):
             deck = self.col.sched.get_or_create_filtered_deck(deck_id=0)
             deck.name = f"Auswahl {i}"
             deck.config.search_terms[0].search = "deck:Default"
-            deck.allow_empty = True
+            if hasattr(deck, "allow_empty"):  # Anki >= 24.11 only
+                deck.allow_empty = True
             self.col.sched.add_or_update_filtered_deck(deck)
         before = self.col.undo_status().undo
         result = hooks.rebuild_filtered_decks(self.col, enabled=True, only_ankizin=False)
@@ -70,7 +71,9 @@ class TestBrokenDeckDoesNotStopTheOthers(unittest.TestCase):
     def test_rebuild_reports_the_broken_deck_and_goes_on(self):
         for name in ("REBUILD broken", "REBUILD fine"):
             deck = self.col.sched.get_or_create_filtered_deck(deck_id=0)
-            deck.name, deck.allow_empty = name, True
+            deck.name = name
+            if hasattr(deck, "allow_empty"):  # Anki >= 24.11 only
+                deck.allow_empty = True
             deck.config.search_terms[0].search = "deck:Default"
             self.col.sched.add_or_update_filtered_deck(deck)
         real = self.col.sched.rebuild_filtered_deck
