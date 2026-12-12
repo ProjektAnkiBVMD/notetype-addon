@@ -142,13 +142,16 @@ def maybe_show_deck_update_notice():
 
     update_dialog = askUserDialog(
         title="Ankizin Notiztypen-Update",
-        text="<h1>NOVEMBER-UPDATE: Neues im Lernplan-Manager</h1>"
+        text="<h1>v7: Lern-Zentrale!</h1>"
+        "<p>Die <b>Lern-Zentrale</b> führt dich in drei Schritten zu den Karten, die du lernen willst:</p>"
+        "<ol>"
+        "<li><b>Thema wählen:</b> Kapitel durchsuchen, nur die TOP-100 Themen zeigen, oder in allen Bereichen suchen</li>"
+        "<li><b>Wichtigkeit wählen:</b> nur High-Yield, Standard oder alle Karten</li>"
+        "<li><b>Freischalten:</b> Karten als Smart-Stapel anlegen, nach der Klausur nur High-Yield behalten oder weitere Karten freischalten</li>"
+        "</ol>"
         "<ul>"
-        "<li><b>Eigene Reihenfolge:</b> Lerntage per Drag &amp; Drop umsortieren und als gelernt abhaken</li>"
-        "<li><b>Fortschritt &amp; Prognose:</b> alle Lerntage als farbige Kacheln, voraussichtliches Plan-Ende und Puffer bis zum M2-Termin (M2 F27 oder M2 H27)</li>"
-        "<li><b>Zusatz- und Pausentage</b> per Kalender; der Lernplan lässt sich als Kalender-Datei (.ics) exportieren</li>"
+        "<li><b>Bilder weichzeichnen:</b> neue Einstellung, um den Ankizin-Blur ein- oder auszuschalten</li>"
         "</ul>"
-        "<b>Außerdem:</b> Performance-Verbesserungen und stabilere Karten (Button <i>Aktualisiere Notiztypen</i>).<br><br>"
         "Fortschritt, Prognose, Kalender und .ics stammen aus <i>Ankizin-Lernplan Plus</i> von Lukas Schaffner.<br><br>"
         "Zur Erinnerung: Ankizin ist <a href='https://www.ankizin.de/wiki/umzug-ankihub-auf-ankicollab/'>zu AnkiCollab umgezogen</a>.<br><br>"
         "<small><i>Dieses Pop-Up kommt einmal pro Version, bis du auf 'Verstanden' klickst.</i></small>",
