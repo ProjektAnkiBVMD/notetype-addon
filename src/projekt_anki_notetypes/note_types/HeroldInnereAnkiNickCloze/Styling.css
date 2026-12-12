@@ -80,6 +80,8 @@
   --max-card-width: 900px;
 
   --nm-brightness: 0.8;
+
+  --image-blur: blur(15px);
 }
 
 :root {
@@ -543,7 +545,7 @@ img {
 }
 
 .blur {
-  filter: blur(15px);
+  filter: var(--image-blur);
 }
 
 .nightMode .invert {
@@ -560,11 +562,11 @@ img {
 }
 
 .nightMode img.blur {
-  filter: brightness(var(--nm-brightness)) blur(15px);
+  filter: brightness(var(--nm-brightness)) var(--image-blur);
 }
 
 .nightMode img.blur.invert {
-  filter: blur(15px) invert(100%);
+  filter: var(--image-blur) invert(100%);
 }
 
 #extra img {
