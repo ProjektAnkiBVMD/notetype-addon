@@ -18,13 +18,12 @@ class CollapsibleSection(QWidget):
     def __init__(self, title="", parent=None):
         super(CollapsibleSection, self).__init__(parent)
 
+        self._title = title
         self.toggle_button = QToolButton(
-            text=title, checkable=True, checked=False
+            text=self._disclosure_text(False), checkable=True, checked=False
         )
-        self.toggle_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        )
-        self.toggle_button.setArrowType(Qt.ArrowType.RightArrow)
+        self.toggle_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.toggle_button.setProperty("role", "disclosure")  # the add-on's text arrow style
 
         self.toggle_button.setStyleSheet("QToolButton { border: none; }")
         self.toggle_button.pressed.connect(self.on_pressed)
@@ -53,14 +52,15 @@ class CollapsibleSection(QWidget):
             QPropertyAnimation(self.content_area, b"maximumHeight")
         )
 
+    def _disclosure_text(self, open_: bool) -> str:
+        return ("▼  " if open_ else "▶  ") + self._title
+
     @pyqtSlot()
     def on_pressed(self):
         self.setContentLayout(self.content_area.layout())
 
         checked = self.toggle_button.isChecked()  # still the state before this press
-        self.toggle_button.setArrowType(
-            Qt.ArrowType.RightArrow if checked else Qt.ArrowType.DownArrow
-        )
+        self.toggle_button.setText(self._disclosure_text(not checked))
         self.toggle_animation.setDirection(
             QAbstractAnimation.Direction.Forward
             if not checked

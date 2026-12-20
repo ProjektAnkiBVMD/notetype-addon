@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import html
 import os
 
 from aqt import mw
@@ -34,59 +35,51 @@ from .lernplan_schedule import (
     parse_date,
     parse_dates,
 )
+from ..compat import get_addon_conf
+from ..ui import (
+    WindowShell,
+    COLORS,
+    GAP_M,
+    GAP_S,
+    apply_ankizin_style,
+    make_footer,
+    set_role,
+)
 from .utils import check_ankizin_installation, report_result
 
 
-def _get_config() -> dict:
-    """Get addon config or return empty dict if not configured."""
-    conf = mw.addonManager.getConfig(ADDON_DIR_NAME)
-    return conf if conf is not None else {}
-
-
 class LerntagDeckCreatorDialog(QDialog):
+    _title = "Lerntag-Auswahlstapel erstellen"
     mark_done_cb: QCheckBox | None = None  # only the manual deck creator has it
     include_unfinished_cb: QCheckBox | None = None  # only the Lernplan-Manager has it
+    _footer: QWidget | None = None  # built after the content; _fit_to_content can run before that
 
     def __init__(self, parent, conf_key: str = "man_lernplan"):
         super().__init__(parent)
         disable_help_button(self)
         self._conf_key = conf_key
-        self.setWindowTitle("Lerntag-Auswahlstapel erstellen")
+        self.setWindowTitle(self._title)
 
         self._load_config()
 
-        # the dialog can be taller than the screen, so the whole content scrolls;
-        # the scroll area exists before the content is built, because building it can already call _fit_to_content
-        self._content = QWidget()
-        self._scroll_area = QScrollArea()
-        self._scroll_area.setWidgetResizable(True)
-        self._scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll_area.setWidget(self._content)
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(self._scroll_area)
-
-        content_layout = QHBoxLayout(self._content)
-        self._setup_logo(content_layout)
+        apply_ankizin_style(self)
+        self._shell = WindowShell(self, self._title)  # the body scrolls; the header and footer stay
+        self._scroll_area = self._shell.scroll
+        self._content = self._shell.body
         right_layout = QVBoxLayout()
         self._setup_explanation(right_layout)
         self._setup_main_content(right_layout)
-        self._setup_action_buttons(right_layout)
-        content_layout.addLayout(right_layout)
-
+        right_layout.addStretch()  # spare height goes below the content, not between the fields
+        self._shell.layout.addLayout(right_layout)
+        self._footer = self._make_action_footer()
+        self._shell.seal(self._footer)
         self.setWindowIcon(QIcon("icons:ankizin.png"))
-        self._fit_to_content()
 
     def _fit_to_content(self) -> None:
-        """Size the window to its content, but never taller than the screen."""
-        self._content.layout().activate()
-        hint = self._content.sizeHint()
-        scrollbar_width = self._scroll_area.verticalScrollBar().sizeHint().width()
-        max_height = int(QGuiApplication.primaryScreen().availableGeometry().height() * 0.9)
-        self.resize(hint.width() + scrollbar_width, min(hint.height(), max_height))
+        self._shell.fit()
 
     def _load_config(self) -> None:
-        conf = _get_config()
+        conf = get_addon_conf()
         lernplan_conf = conf.get(self._conf_key, {})
         settings = LerntagSettings.from_conf(lernplan_conf)
         self._lerntag = settings.lerntag
@@ -97,18 +90,6 @@ class LerntagDeckCreatorDialog(QDialog):
         self._normyield = not (settings.highyield_stark or settings.lowyield)
         self._create_subchapter_decks = settings.subchapters
         self._include_unfinished = settings.include_unfinished
-
-    def _setup_logo(self, main_layout: QHBoxLayout) -> None:
-        logo_label = QLabel()
-        logo_pixmap = QPixmap("icons:ankizin.png")
-        logo_label.setPixmap(
-            logo_pixmap.scaled(
-                100, 100,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
-        main_layout.addWidget(logo_label)
 
     def _fixed_font(self) -> QFont:
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -127,7 +108,7 @@ class LerntagDeckCreatorDialog(QDialog):
         self.lerntag_combo_label = QLabel(label_text)
         layout.addWidget(self.lerntag_combo_label)
         self.lerntag_combo = QComboBox()
-        self.lerntag_combo.setFont(self._fixed_font())
+        self.lerntag_combo.setFont(self._fixed_font())  # the number must stay monospace; a single font for the whole item
         for number, topic in get_lerntag_list(mw.col):
             display_text = f"{number} - {topic.replace('_', ' ')}"
             self.lerntag_combo.addItem(display_text, number)
@@ -206,11 +187,13 @@ class LerntagDeckCreatorDialog(QDialog):
         explanation_label = QLabel("Erstelle einen spezifischen Lerntag-Auswahlstapel <b>unabhängig</b> vom automatischen Lernplan-Manager.")
         explanation_label.setWordWrap(True)
         right_layout.addWidget(explanation_label)
-        right_layout.addSpacing(20)
+        right_layout.addSpacing(GAP_M)
 
     def _setup_main_content(self, right_layout: QVBoxLayout) -> None:
         self._setup_lerntag_combo(right_layout, self._lerntag)
+        right_layout.addSpacing(6)  # with the layout's own 6px on each side: the 19px gap of the automatic Lernplan-Manager
         self._setup_extra_choices(right_layout, self._top100, self._create_subchapter_decks)
+        right_layout.addSpacing(6)
         self._setup_yield_group(
             right_layout,
             self._highyield_stark,
@@ -226,12 +209,11 @@ class LerntagDeckCreatorDialog(QDialog):
             "Der automatische Lernplan-Manager überspringt diesen Lerntag dann.",
         )
 
-    def _setup_action_buttons(self, right_layout: QVBoxLayout) -> None:
-        box = QDialogButtonBox()
-        confirm_btn = box.addButton("Stapel erstellen!", QDialogButtonBox.ButtonRole.AcceptRole)
+    def _make_action_footer(self) -> QWidget:
+        confirm_btn = QPushButton("Stapel erstellen!")
         confirm_btn.setDefault(True)
         confirm_btn.clicked.connect(self.create_lerntag_deck_wrapper)
-        right_layout.addWidget(box)
+        return make_footer(primary=confirm_btn)
 
     def closeEvent(self, event):
         event.ignore()
@@ -256,7 +238,7 @@ class LerntagDeckCreatorDialog(QDialog):
             section.pop(key, None)
 
     def save_config(self, mark_today: bool = False) -> LerntagSettings:
-        conf = _get_config()
+        conf = get_addon_conf()
         settings = self._read_settings()
         self._update_section(conf, conf.setdefault(self._conf_key, {}), settings, mark_today)
         mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
@@ -278,7 +260,7 @@ class LerntagDeckCreatorDialog(QDialog):
             return
         settings = self.save_config(mark_today=True)
         if self.mark_done_cb and self.mark_done_cb.isChecked():
-            conf = _get_config()
+            conf = get_addon_conf()
             set_past_day(conf.setdefault("lernplan", {}).setdefault("past_days", []), int(settings.lerntag), True)
             mw.addonManager.writeConfig(ADDON_DIR_NAME, conf)
         kwargs = self._rebuild_kwargs()
@@ -292,6 +274,7 @@ class LerntagDeckCreatorDialog(QDialog):
         return {"prefix": "Lerntag "}
 
 class LernplanManagerDialog(LerntagDeckCreatorDialog):
+    _title = "Lernplan-Manager (automatisch)"
     _refresh_pending = False
     _tiles: ProgressTiles | None = None  # the progress group is created after the Lerntag list, which already updates it
 
@@ -304,7 +287,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
     def _load_config(self) -> None:
         super()._load_config()
-        conf = _get_config()
+        conf = get_addon_conf()
         lernplan_conf = conf.get("lernplan", {})
         self._autocreate = lernplan_conf.get("autocreate", False)
         self._autocreate_due = lernplan_conf.get("autocreate_due", True)
@@ -321,7 +304,6 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._m2_date = parse_date(lernplan_conf.get("m2_date"))
 
     def _setup_explanation(self, right_layout: QVBoxLayout) -> None:
-        self.setWindowTitle("Lernplan-Manager (automatisch)")
         explanation_label = QLabel(
             "Lass den <b>automatischen Lernplan-Manager</b> Deine Lerntag-Auswahlstapel erstellen.<br>"
             "Du kannst wählen, ob nur TOP-100 Themen und/oder nur HIGH-YIELD Karten oder auch normale und low-yield Karten enthalten sein sollen.<br>"
@@ -349,13 +331,13 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
     def _setup_extra_days(self, layout: QVBoxLayout) -> None:
         """Drop-down with a calendar to add single extra Lernplan days or to skip single days."""
-        group = QGroupBox()
-        group_layout = QVBoxLayout()
+        group = QWidget()  # sits inside the weekday box, so it is a plain container
+        group_layout = QVBoxLayout(group)
+        group_layout.setContentsMargins(0, 0, 0, 0)
         toggle = QToolButton()
-        toggle.setText("Einzelne Zusatz- und Pausentage")
+        toggle.setText("▶  Einzelne Zusatz- und Pausentage")  # same height as ▼ in the UI font
+        set_role(toggle, "disclosure")
         toggle.setCheckable(True)
-        toggle.setArrowType(Qt.ArrowType.RightArrow)
-        toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         group_layout.addWidget(toggle)
 
         content = QWidget()
@@ -370,16 +352,27 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._calendar = QCalendarWidget()
         self._calendar.setMinimumDate(QDate.currentDate())
         self._calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        # tidy the navigation bar: text chevrons instead of the native arrows, tight month/year spacing
+        nav = self._calendar.findChild(QWidget, "qt_calendar_navigationbar")
+        if nav is not None and nav.layout() is not None:
+            nav.layout().setSpacing(6)
+        for name, chevron in (("qt_calendar_prevmonth", "‹"), ("qt_calendar_nextmonth", "›")):
+            if (arrow := self._calendar.findChild(QToolButton, name)) is not None:
+                arrow.setIcon(QIcon())
+                arrow.setText(chevron)
+        weekend = QTextCharFormat()  # weekends in the normal text colour, not red
+        weekend.setForeground(QBrush(self._calendar.palette().color(QPalette.ColorRole.Text)))
+        for day in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):
+            self._calendar.setWeekdayTextFormat(day, weekend)
         self._calendar.clicked.connect(self._toggle_extra_day)
         content_layout.addWidget(self._calendar)
         content.setVisible(False)
         group_layout.addWidget(content)
-        group.setLayout(group_layout)
         layout.addWidget(group)
 
         def on_toggled(checked: bool) -> None:
             content.setVisible(checked)
-            toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
+            toggle.setText(("▼" if checked else "▶") + "  Einzelne Zusatz- und Pausentage")
             self._fit_to_content()
 
         toggle.toggled.connect(on_toggled)
@@ -405,7 +398,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         """Color every day that deviates from its weekday: green = extra Lerntag, gray = paused."""
         self._calendar.setDateTextFormat(QDate(), QTextCharFormat())  # reset all marks
         palette = self._calendar.palette()  # paused days follow the light/dark theme
-        extra = self._text_format(QColor("#43a047"), QColor("#ffffff"), "Zusätzlicher Lerntag")
+        extra = self._text_format(QColor(COLORS["success"]), QColor("#ffffff"), "Zusätzlicher Lerntag")
         paused = self._text_format(
             palette.color(QPalette.ColorRole.Mid),
             palette.color(QPalette.ColorRole.PlaceholderText),
@@ -431,7 +424,6 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         layout = QVBoxLayout(group)
         layout.addWidget(QLabel("Reihenfolge per Drag & Drop ändern, Haken = bereits gelernt, ▶ = aktueller Lerntag"))
         self.lerntag_list = QListWidget()
-        self.lerntag_list.setFont(self._fixed_font())
         self.lerntag_list.setMinimumHeight(220)
         self.lerntag_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.lerntag_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
@@ -469,8 +461,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._progress_label = QLabel()
         group_layout.addWidget(self._progress_label)
 
-        form = QFormLayout()
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+        rows = QVBoxLayout()
         self._kreuzen_spin = QSpinBox()
         self._kreuzen_spin.setRange(0, 30)
         self._kreuzen_spin.setValue(self._kreuzen_count)  # not len(): that is 0 if no Lerntag tags were found
@@ -481,7 +472,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
             "wenn du die Kreuzen-Tage nicht mitplanen möchtest."
         )
         self._kreuzen_spin.valueChanged.connect(self._sync_kreuzen_rows)
-        form.addRow("Kreuzen-Tage nach dem letzten Lerntag:", self._kreuzen_spin)
+        rows.addLayout(self._setting_row("Kreuzen-Tage nach dem letzten Lerntag:", self._kreuzen_spin))
 
         self._m2_dates = list(M2_TERMINE.values())
         self._m2_combo = QComboBox()
@@ -491,8 +482,8 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._m2_combo.currentIndexChanged.connect(self._update_progress_view)
         for button in self.weekday_buttons:
             button.toggled.connect(self._update_progress_view)
-        form.addRow("M2-Prüfungstermin:", self._m2_combo)
-        group_layout.addLayout(form)
+        rows.addLayout(self._setting_row("M2-Prüfungstermin:", self._m2_combo))
+        group_layout.addLayout(rows)
 
         export_button = QPushButton("📅 Lernplan als Kalender exportieren (.ics)")
         export_button.setToolTip("Exportiert alle offenen Lerntage als ganztägige Termine, z. B. für den iCloud-Kalender.")
@@ -512,6 +503,16 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self._kreuzen = wanted
         self._topics = get_lerntag_topics(self._lerntage, count)
         self._fill_lerntag_list(numbers, {n for n, done in rows if done})
+
+    @staticmethod
+    def _setting_row(text: str, widget: QWidget) -> QHBoxLayout:
+        """A label directly followed by its field; the gap does not depend on the other rows' label widths."""
+        row = QHBoxLayout()
+        row.setSpacing(GAP_S)
+        row.addWidget(QLabel(text))
+        row.addWidget(widget)
+        row.addStretch()
+        return row
 
     def _m2_selected(self) -> datetime.date | None:
         index = self._m2_combo.currentIndex()
@@ -583,9 +584,11 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
     def _refresh_lerntag_rows(self) -> None:
         """Make sure every row has its checkbox and shows the current-day marker."""
         self._refresh_pending = False
-        normal = self._fixed_font()
+        # proportional text; only the Lerntag number is set in the monospace font
+        normal = QFont(QApplication.font())
         bold = QFont(normal)
         bold.setBold(True)
+        mono = self._fixed_font().family()
         for row in range(self.lerntag_list.count()):
             item = self.lerntag_list.item(row)
             number = item.data(Qt.ItemDataRole.UserRole)
@@ -594,8 +597,10 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
                 row_widget = self._create_lerntag_row(number)
                 self.lerntag_list.setItemWidget(item, row_widget)
             is_current = number == self._current
+            number_html = f"<span style=\"font-family: '{mono}', monospace;\">{html.escape(number)}</span>"
             row_widget.label.setFont(bold if is_current else normal)
-            row_widget.label.setText(f"{'▶' if is_current else ' '} {number} - {self._topics[number]}")
+            row_widget.label.setTextFormat(Qt.TextFormat.RichText)
+            row_widget.label.setText(f"{'▶' if is_current else ' '} {number_html} - {html.escape(self._topics[number])}")
             item.setSizeHint(row_widget.sizeHint())
         self._update_progress_view()
 
@@ -666,6 +671,7 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
 
         settings_layout.addSpacing(10)
         self.weekdays = QGroupBox("Wochentage für den Lernplan:")
+        weekdays_column = QVBoxLayout()
         weekdays_layout = QHBoxLayout()
         self.weekday_buttons = []
         for weekday, check in zip(
@@ -675,13 +681,16 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
             button.setChecked(check)
             self.weekday_buttons.append(button)
             weekdays_layout.addWidget(button)
-        self.weekdays.setLayout(weekdays_layout)
+        weekdays_column.addLayout(weekdays_layout)
+        self._setup_extra_days(weekdays_column)  # the single-day calendar is a section of this box
+        self.weekdays.setLayout(weekdays_column)
         settings_layout.addWidget(self.weekdays)
-        self._setup_extra_days(settings_layout)
 
         settings_layout.addSpacing(10)
         self._setup_lerntag_list(settings_layout)
+        settings_layout.addSpacing(GAP_M)
         self._setup_extra_choices(settings_layout, self._top100, self._create_subchapter_decks, self._include_unfinished)
+        settings_layout.addSpacing(GAP_M)
         self._setup_yield_group(settings_layout, self._highyield_stark, self._highyield_leicht, self._normyield, self._lowyield)
 
         autocreate_group_box = QGroupBox("Vergangene Lerntage:")
@@ -693,19 +702,19 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
             (
                 "autocreate_due_button",
                 self._autocreate_due,
-                "Erstellt einen Auswahlstapel (<code>!FÄLLIGE KARTEN VERGANGENER LERNTAGE</code>) mit allen fälligen Karten aus vergangenen Lerntagen.",
+                "Ein Stapel mit allen fälligen Karten aus vergangenen Lerntagen.",
                 "Ich will die relevanten Lernplan‑Karten im Anki‑Algorithmus während des Lernplanes regelmäßig wiederholen. (Standard)",
             ),
             (
                 "autocreate_previous_button",
                 self._autocreate_previous,
-                "Erstellt die Auswahlstapel <code>!LERNTAG&nbsp;XX</code> jeden Tag neu, sammelt dabei alle (nicht nur fällige) Karten ein.<br>Die lange Liste an Lerntag-Stapeln ist dann unter <code>!VORHERIGE&nbsp;LERNTAGE</code> zu finden.",
+                "Jeden Tag ein neuer Lerntag-Stapel. Alte Stapel liegen unter !VORHERIGE LERNTAGE.",
                 "Ich will einzelne Lerntage später nochmal spezifisch wiederholen.",
             ),
             (
                 "autocreate_no_previous_button",
                 not (self._autocreate_due or self._autocreate_previous),
-                "Nur <code>!LERNTAG&nbsp;XX</code> wird kreiert, alle gelernten Karten fallen in die ganz normale Rotation zurück.<br>Macht eigentlich nur Sinn, wenn Du schon seit dem 5. Semester mit Ankizin lernst und im Lernplan nur auffrischst.",
+                "Nur der aktuelle Lerntag-Stapel. Gelernte Karten kehren in die normale Rotation zurück.",
                 "Ich will nur die relevanten Lernplan‑Karten ausgewählt haben.",
             ),
         ]
@@ -722,23 +731,23 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
         self.settings_frame.setLayout(settings_layout)
         right_layout.addWidget(self.settings_frame)
 
-    def _setup_action_buttons(self, right_layout: QVBoxLayout) -> None:
-        box = QDialogButtonBox()
-        role = QDialogButtonBox.ButtonRole
-        self.confirm_button = box.addButton("Speichern und loslernen!", role.AcceptRole)
+    def _make_action_footer(self) -> QWidget:
+        self.confirm_button = QPushButton("Speichern und loslernen!")
         self.confirm_button.clicked.connect(self.create_lerntag_deck_wrapper)
-        self.save_button = box.addButton("Speichern", role.AcceptRole)
+        self.save_button = QPushButton("Speichern")
         self.save_button.clicked.connect(self.save_and_close)
-        self.deactivate_button = box.addButton("Lernplan-Manager deaktivieren", role.DestructiveRole)
+        self.deactivate_button = QPushButton("Lernplan-Manager deaktivieren")
         self.deactivate_button.clicked.connect(self.deactivate_lernplan_manager)
-        right_layout.addWidget(box)
+        footer = make_footer(primary=self.confirm_button, secondary=(self.save_button,), left=self.deactivate_button)
         self._sync_buttons(self._autocreate)
+        return footer
 
     def _sync_buttons(self, active: bool) -> None:
         """Show the buttons that fit the state and highlight the main one."""
         self.confirm_button.setVisible(active)
         self.deactivate_button.setVisible(active)
         self.save_button.setVisible(not active)
+        set_role(self.save_button, "secondary" if active else "")  # alone in the footer, Speichern is the primary action
         (self.confirm_button if active else self.save_button).setDefault(True)
 
     def toggle_settings(self, checked):
@@ -792,15 +801,13 @@ class LernplanManagerDialog(LerntagDeckCreatorDialog):
             "cleanup": True,
             "previous": self.autocreate_previous_button.isChecked(),
             "due": self.autocreate_due_button.isChecked(),
-            "past_days": _get_config().get("lernplan", {}).get("past_days", []),
+            "past_days": get_addon_conf().get("lernplan", {}).get("past_days", []),
         }
 
     def _info_icon_label(self, tooltip: str) -> QLabel:
-        dummy = QCheckBox()
-        icon = dummy.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxInformation)
-        result = QLabel("")
-        pixmap = icon.pixmap(dummy.iconSize())
-        result.setPixmap(pixmap)
+        result = set_role(QLabel("i"), "info")
+        result.setFixedSize(18, 18)
+        result.setAlignment(Qt.AlignmentFlag.AlignCenter)
         result.setToolTip(tooltip)
         result.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         return result
