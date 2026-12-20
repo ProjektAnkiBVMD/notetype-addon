@@ -12,7 +12,6 @@ import json
 import os
 import re
 import sys
-import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -152,21 +151,31 @@ def _module(addon_id: str, name: str):
 
 # ── AnkiCollab integration ───────────────────────────────────────────────────
 
+
+class CollabPullBusyError(RuntimeError):
+    """Raised when AnkiCollab already holds its shared pull slot."""
+
+
 def _collab_read_config() -> dict:
     try:
-        return _module(ANKICOLLAB_ADDON_ID, "config_manager").get_stored_config() or {}
-    except Exception:
+        cm = _module(ANKICOLLAB_ADDON_ID, "config_manager")
+        reader = getattr(cm, "get_stored_config")
+    except (ImportError, AttributeError):
         mw = _mw()
         if mw is not None and getattr(mw, "addonManager", None) is not None:
             return mw.addonManager.getConfig(ANKICOLLAB_ADDON_ID) or {}
+        return {}
+    try:
+        return reader() or {}
+    except Exception:
         return {}
 
 
 def _collab_write_config(data: dict) -> bool:
     try:
-        _module(ANKICOLLAB_ADDON_ID, "config_manager").write_config(data)
-        return True
-    except Exception:
+        cm = _module(ANKICOLLAB_ADDON_ID, "config_manager")
+        writer = getattr(cm, "write_config")
+    except (ImportError, AttributeError):
         mw = _mw()
         if mw is not None and getattr(mw, "addonManager", None) is not None:
             try:
@@ -174,6 +183,11 @@ def _collab_write_config(data: dict) -> bool:
                 return True
             except Exception:
                 return False
+        return False
+    try:
+        writer(data)
+        return True
+    except Exception:
         return False
 
 
@@ -217,10 +231,15 @@ def collab_installed_deck_id(deck_key: str) -> int:
 
 
 def collab_is_logged_in() -> bool:
+    """Check locally whether AnkiCollab has a stored session without network I/O."""
     if addon_status(ANKICOLLAB_ADDON_ID) != "loaded":
         return False
     try:
-        return bool(_module(ANKICOLLAB_ADDON_ID, "auth_manager").auth_manager.is_logged_in())
+        auth = _module(ANKICOLLAB_ADDON_ID, "auth_manager").auth_manager
+        has_token = getattr(auth, "has_stored_token", None)
+        if callable(has_token):
+            return bool(has_token())
+        return bool(auth.is_logged_in())
     except Exception:
         return False
 
@@ -408,57 +427,108 @@ def collab_configure_settings(
     return _collab_write_config(data)
 
 
-def collab_subscribe(deck_key: str, on_pulled=None, protected_extra: Optional[list[str]] = None) -> None:
+def collab_subscribe(
+    deck_key: str,
+    on_pulled=None,
+    protected_extra: Optional[list[str]] = None,
+    on_cancelled=None,
+) -> None:
     """Subscribe to Ankizin on AnkiCollab and trigger deck download."""
     mw = _mw()
-    data = _collab_read_config()
-    if deck_key not in data or not isinstance(data.get(deck_key), dict):
-        try:
-            protected = list(_module(ANKICOLLAB_ADDON_ID, "var_defs").DEFAULT_PROTECTED_TAGS)
-        except Exception:
-            protected = ["leech", "marked", "missing-media"]
-        for tag in protected_extra or ():
-            if tag not in protected:
-                protected.append(tag)
-        data[deck_key] = {
-            "timestamp": "2022-12-31 23:59:59",
-            "deckId": 0,
-            "optional_tags": {},
-            "personal_tags": protected,
-        }
-        _collab_write_config(data)
-
-    def count_subscription():
-        try:
-            _module(ANKICOLLAB_ADDON_ID, "identifier").subscribe_to_deck(deck_key)
-        except Exception:
-            pass
-
-    threading.Thread(target=count_subscription, daemon=True).start()
-
     import_manager = _module(ANKICOLLAB_ADDON_ID, "import_manager")
-    from aqt.operations import QueryOp
 
-    def on_success(result):
-        webresult = result[0] if isinstance(result, tuple) and result else result
-        try:
-            import_manager.import_webresult(result)
-        finally:
-            if on_pulled:
+    release_slot_fn = None
+    slot_token = None
+    try:
+        startup_sync = _module(ANKICOLLAB_ADDON_ID, "startup_sync")
+        acquire_fn = getattr(startup_sync, "acquire_pull_slot", None)
+        release_fn = getattr(startup_sync, "release_pull_slot", None)
+        if callable(acquire_fn) and callable(release_fn):
+            slot_token = acquire_fn()
+            if slot_token is None:
+                raise CollabPullBusyError("AnkiCollab pull already in progress")
+            release_slot_fn = release_fn
+    except CollabPullBusyError:
+        raise
+    except (ImportError, AttributeError):
+        pass
+
+    slot_released = False
+
+    def _release_slot() -> None:
+        nonlocal slot_released
+        if release_slot_fn is not None and not slot_released:
+            slot_released = True
+            try:
+                release_slot_fn(slot_token)
+            except Exception:
+                pass
+
+    try:
+        data = _collab_read_config()
+        if deck_key not in data or not isinstance(data.get(deck_key), dict):
+            try:
+                protected = list(_module(ANKICOLLAB_ADDON_ID, "var_defs").DEFAULT_PROTECTED_TAGS)
+            except Exception:
+                protected = ["leech", "marked", "missing-media"]
+            for tag in protected_extra or ():
+                if tag not in protected:
+                    protected.append(tag)
+            try:
+                stats_ts_key = str(_module(ANKICOLLAB_ADDON_ID, "consent").STATS_TIMESTAMP_KEY)
+            except Exception:
+                stats_ts_key = "last_stats_timestamp"
+            data[deck_key] = {
+                "timestamp": "2022-12-31 23:59:59",
+                "deckId": 0,
+                "optional_tags": {},
+                "personal_tags": protected,
+                stats_ts_key: 0,
+            }
+            _collab_write_config(data)
+
+        from aqt.operations import QueryOp
+
+        def _bg_op(_col):
+            try:
+                _module(ANKICOLLAB_ADDON_ID, "identifier").subscribe_to_deck(deck_key)
+            except Exception:
+                pass
+            return import_manager.async_start_pull(deck_key, False)
+
+        def on_success(result):
+            is_cancelled = (
+                isinstance(result, tuple)
+                and len(result) >= 3
+                and result[0] is None
+                and bool(result[2])
+            )
+            webresult = result[0] if isinstance(result, tuple) and result else result
+            try:
+                import_manager.import_webresult(result)
+            finally:
+                _release_slot()
+            if is_cancelled and on_cancelled is not None:
+                on_cancelled()
+            elif on_pulled:
                 on_pulled(bool(webresult))
 
-    def on_failure(exc):
-        print(f"Ankizin: AnkiCollab download failed: {exc}")
-        if on_pulled:
-            on_pulled(False)
+        def on_failure(exc):
+            _release_slot()
+            print(f"Ankizin: AnkiCollab download failed: {exc}")
+            if on_pulled:
+                on_pulled(False)
 
-    QueryOp(
-        parent=mw,
-        op=lambda _: import_manager.async_start_pull(deck_key, False),
-        success=on_success,
-    ).failure(on_failure).with_progress(
-        "Lade das Ankizin-Deck über AnkiCollab herunter..."
-    ).run_in_background()
+        QueryOp(
+            parent=mw,
+            op=_bg_op,
+            success=on_success,
+        ).failure(on_failure).with_progress(
+            "Lade das Ankizin-Deck über AnkiCollab herunter..."
+        ).run_in_background()
+    except Exception:
+        _release_slot()
+        raise
 
 
 def collab_forget_subscription(deck_key: str) -> None:
@@ -476,13 +546,15 @@ def collab_trigger_update() -> bool:
     """Trigger AnkiCollab deck update check manually."""
     if addon_status(ANKICOLLAB_ADDON_ID) != "loaded":
         return False
-    try:
-        menu_mod = _module(ANKICOLLAB_ADDON_ID, "menu")
-        if hasattr(menu_mod, "async_update"):
-            menu_mod.async_update()
-            return True
-    except Exception as e:
-        print(f"Ankizin: couldn't trigger AnkiCollab update: {e}")
+    for mod_name in ("hooks", "menu"):
+        try:
+            mod = _module(ANKICOLLAB_ADDON_ID, mod_name)
+            fn = getattr(mod, "async_update", None)
+            if callable(fn):
+                fn()
+                return True
+        except Exception as e:
+            print(f"Ankizin: couldn't trigger AnkiCollab update via {mod_name}: {e}")
     return False
 
 

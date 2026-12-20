@@ -41,21 +41,12 @@ def get_pending_reviewed_deletes() -> int:
 
 
 def run_startup_maintenance(then: Callable[[], None]) -> None:
-    """Quietly keep AnkiCollab auto-sync active and clean up unlearned !DELETE cards."""
+    """Quietly clean up unlearned !DELETE cards on startup."""
     global _pending_reviewed_deletes
     if mw is None or not getattr(mw, "col", None):
         return then()
 
     conf = get_addon_conf()
-    if conf.get("auto_sync_ankicollab_on_startup", True):
-        try:
-            if engine.addon_status(engine.ANKICOLLAB_ADDON_ID) == "loaded":
-                cur = engine.collab_get_settings()
-                if not cur.get("pull_on_startup", False):
-                    engine.collab_configure_settings(pull_on_startup=True, suspend_new_cards=None, preserve_deck_structure=None)
-        except Exception as e:
-            print(f"Ankizin: startup AnkiCollab settings check failed: {e}")
-
     mode = conf.get("auto_delete_marked_cards", "unlearned")
     if mode not in ("unlearned", "all", "manual"):
         mode = "unlearned"
@@ -281,8 +272,12 @@ class MaintenanceDialog(QDialog):
             self._update_now_btn.setEnabled(True)
 
         cs = info.get("collab_settings") or {}
-        self._pull_startup_cb.setChecked(bool(cs.get("pull_on_startup", conf.get("auto_sync_ankicollab_on_startup", True))))
-        self._suspend_new_cb.setChecked(bool(cs.get("suspend_new_cards", True)))
+        if info["collab_status"] == "loaded":
+            self._pull_startup_cb.setChecked(bool(cs.get("pull_on_startup", False)))
+            self._suspend_new_cb.setChecked(bool(cs.get("suspend_new_cards", False)))
+        else:
+            self._pull_startup_cb.setChecked(bool(conf.get("auto_sync_ankicollab_on_startup", True)))
+            self._suspend_new_cb.setChecked(True)
 
         unlearned, reviewed = engine.find_delete_marked_notes(mw.col if mw else None)
         total_del = len(unlearned) + len(reviewed)

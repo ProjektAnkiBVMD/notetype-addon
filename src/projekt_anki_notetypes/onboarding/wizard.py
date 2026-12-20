@@ -597,7 +597,7 @@ class AnkizinSetupWizard(QDialog):
         )
         l2.setWordWrap(True)
         lay2.addWidget(l2)
-        classic_btn = QPushButton("Lieber mit Passwort anmelden (klassisches Fenster)")
+        classic_btn = QPushButton("AnkiCollab-Anmeldefenster öffnen (auch mit Passwort)")
         set_role(classic_btn, "secondary")
         classic_btn.setAutoDefault(False)
         classic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -647,7 +647,7 @@ class AnkizinSetupWizard(QDialog):
             err = html.escape(str((payload or {}).get("error") or "Verbindungscode konnte nicht angefordert werden."))
             self._status_lbl.setText(
                 f"{tone_span('danger')}{err} "
-                "Klicke einfach erneut auf <b>Jetzt mit Anki verbinden</b> oder nutze unten das klassische Passwort-Fenster.</span>"
+                "Klicke einfach erneut auf <b>Jetzt mit Anki verbinden</b> oder nutze unten das AnkiCollab-Anmeldefenster.</span>"
             )
             return
 
@@ -715,7 +715,7 @@ class AnkizinSetupWizard(QDialog):
                 self._stop_pairing()
                 self._status_lbl.setText(
                     f"{tone_span('danger')}AnkiCollab-Anmeldedaten konnten nicht gespeichert werden. "
-                    "Bitte versuche es erneut oder nutze das klassische Passwort-Fenster.</span>"
+                    "Bitte versuche es erneut oder nutze das AnkiCollab-Anmeldefenster.</span>"
                 )
             return
 
@@ -926,7 +926,8 @@ class AnkizinSetupWizard(QDialog):
             return
 
         # Configure AnkiCollab per wiki BEFORE pulling so new cards start suspended
-        engine.collab_configure_settings(pull_on_startup=True, suspend_new_cards=True, preserve_deck_structure=True)
+        # (leave pull_on_startup untouched until the user chooses it in the Configure step)
+        engine.collab_configure_settings(pull_on_startup=None, suspend_new_cards=True, preserve_deck_structure=True)
         protected = engine.detect_personal_tags_on_ankizin(mw.col) if (mw and mw.col) else []
         if "AnkiCollab_Personal" not in protected:
             protected.append("AnkiCollab_Personal")
@@ -934,12 +935,32 @@ class AnkizinSetupWizard(QDialog):
         self._working("Lade Ankizin herunter… AnkiCollab zeigt ggf. zusätzlich ein Fortschrittsfenster.")
         self._pull_finished_at = None
         try:
-            engine.collab_subscribe(self.key, self._pulled, protected_extra=protected)
+            engine.collab_subscribe(
+                self.key,
+                self._pulled,
+                protected_extra=protected,
+                on_cancelled=self._download_cancelled,
+            )
+        except engine.CollabPullBusyError:
+            self._error(
+                "AnkiCollab prüft gerade bereits im Hintergrund auf Updates. "
+                "Warte kurz einen Moment und klicke dann auf <b>Erneut versuchen</b>.",
+                retry=self._retry_download,
+            )
+            return
         except Exception as e:
             print(f"Ankizin: AnkiCollab subscribe failed: {e}")
             self._manual_subscribe_fallback()
             return
         self._poll.start(1500)
+
+    def _download_cancelled(self) -> None:
+        self._poll.stop()
+        self._error(
+            "Der Download wurde abgebrochen.",
+            retry=self._retry_download,
+            link=("Über AnkiCollab-Fenster manuell einfügen", self._manual_subscribe_fallback),
+        )
 
     def _pulled(self, ok: bool) -> None:
         if not ok:
@@ -1138,8 +1159,10 @@ class AnkizinSetupWizard(QDialog):
 
         def done(out: engine.OpResult) -> None:
             res = out.value
-            if auto_sync:
-                engine.collab_configure_settings(pull_on_startup=True, suspend_new_cards=True)
+            engine.collab_configure_settings(
+                pull_on_startup=auto_sync,
+                suspend_new_cards=True if auto_sync else None,
+            )
             if mw and getattr(mw, "addonManager", None):
                 conf = mw.addonManager.getConfig(ADDON_DIR_NAME) or {}
                 conf["auto_sync_ankicollab_on_startup"] = auto_sync

@@ -3,6 +3,7 @@
 from .engine import (
     ANKICOLLAB_ADDON_ID,
     ANKIHUB_ADDON_ID,
+    CollabPullBusyError,
     DELETE_TAG_REGEX,
     OpResult,
     addon_status,
@@ -45,6 +46,7 @@ from .engine import (
 __all__ = [
     "ANKICOLLAB_ADDON_ID",
     "ANKIHUB_ADDON_ID",
+    "CollabPullBusyError",
     "DELETE_TAG_REGEX",
     "OpResult",
     "addon_status",
